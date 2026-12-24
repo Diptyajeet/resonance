@@ -27,7 +27,10 @@ export interface SceneProps {
   pieces: Piece[];
   tier: Tier;
   forceWebGL?: boolean;
-  onReady: () => void;
+  /** Draws every frame instead of only when something changes. For measuring speed. */
+  continuous?: boolean;
+  onReady: (backend: string) => void;
+  onFail: (reason: unknown) => void;
 }
 
 /** Turns the piece so the given moment faces the visitor, slightly to one side. */
@@ -70,8 +73,18 @@ function Sculpture({ piece, form, x }: { piece: Piece; form: Form; x: number }) 
   );
   return (
     <group position-x={x}>
-      <mesh geometry={parts.geometry} material={parts.glass.inner} rotation-y={angle} renderOrder={1} />
-      <mesh geometry={parts.geometry} material={parts.glass.outer} rotation-y={angle} renderOrder={2} />
+      <mesh
+        geometry={parts.geometry}
+        material={parts.glass.inner}
+        rotation-y={angle}
+        renderOrder={1}
+      />
+      <mesh
+        geometry={parts.geometry}
+        material={parts.glass.outer}
+        rotation-y={angle}
+        renderOrder={2}
+      />
       <primitive object={parts.mount} />
     </group>
   );
@@ -134,7 +147,9 @@ function Room({ pieces, tier, forms, onReady }: SceneProps & { forms: Form[] }) 
     // The first frames compile shaders. Two complete frames mean the picture is really there.
     frames.current += 1;
     if (frames.current < 3) invalidate();
-    if (frames.current === 3) onReady();
+    if (frames.current === 3) {
+      onReady('isWebGPUBackend' in gl.backend ? 'webgpu' : 'webgl');
+    }
   }, 1);
 
   return (
@@ -157,22 +172,23 @@ function Room({ pieces, tier, forms, onReady }: SceneProps & { forms: Form[] }) 
 
 export default function Scene(props: SceneProps) {
   const [forms, setForms] = useState<Form[]>();
+  const { onFail } = props;
   const slugs = props.pieces.map((piece) => piece.slug).join();
   useEffect(() => {
     let current = true;
     Promise.all(slugs.split(',').map((slug) => loadForm(slug as SeedSlug))).then(
       (loaded) => current && setForms(loaded),
-      (error: unknown) => console.error('A form could not be built.', error),
+      (error: unknown) => current && onFail(error),
     );
     return () => {
       current = false;
     };
-  }, [slugs]);
+  }, [slugs, onFail]);
 
   if (!forms) return null;
   return (
     <Canvas
-      frameloop="demand"
+      frameloop={props.continuous ? 'always' : 'demand'}
       shadows="percentage"
       dpr={[1, TIERS[props.tier].pixelRatio]}
       camera={{ fov: 26, near: 0.1, far: 60 }}

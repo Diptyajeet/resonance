@@ -57,7 +57,9 @@ export function createBackdrop(): THREE.Mesh {
   const material = new THREE.MeshBasicNodeMaterial({ depthWrite: false });
   const from = uv().sub(vec2(0.5, 0.2)).mul(vec2(2.1, 1.35));
   // The wall sinks into shadow before it meets the floor, so no line cuts behind the piece.
-  const pool = smoothstep(0.4, 0, length(from)).pow(2).mul(smoothstep(0.075, 0.25, uv().y));
+  const pool = smoothstep(0.4, 0, length(from))
+    .pow(2)
+    .mul(smoothstep(0.075, 0.25, uv().y));
   material.colorNode = mix(color(0x030304), color(0x46474a), pool);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(22, 12), material);
   mesh.position.set(0, FLOOR + 5, -5);
@@ -75,7 +77,9 @@ export function createFloor(resolution: number, taps: number) {
   material.colorNode = Fn(() => {
     // A golden-angle spiral of samples, stretched upright as real worn stone does.
     // Each pixel turns the spiral by its own amount, which trades ghost copies for fine grain.
-    const spin = interleavedGradientNoise(screenCoordinate.xy).mul(Math.PI * 2).toVar();
+    const spin = interleavedGradientNoise(screenCoordinate.xy)
+      .mul(Math.PI * 2)
+      .toVar();
     const sum = vec4(0).toVar();
     for (let i = 0; i < taps; i++) {
       const reach = Math.sqrt((i + 0.5) / taps);

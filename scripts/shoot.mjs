@@ -1,22 +1,14 @@
 // Takes screenshots of the running app.
 // Usage: node scripts/shoot.mjs <folder> <paths, comma separated> [sizes] [--webgl] [--tier=low]
 import { mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { BASE_URL, openBrowser } from './browser.mjs';
 
-const { chromium } = createRequire(new URL('../apps/web/package.json', import.meta.url))(
-  '@playwright/test',
-);
 const flags = process.argv.slice(2).filter((arg) => arg.startsWith('--'));
 const words = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 const [folder, paths = '/', sizes = '1440x900'] = words;
-const base = process.env.BASE_URL ?? 'http://localhost:3100';
 mkdirSync(folder, { recursive: true });
 
-const browser = await chromium.launch({
-  // Edge ships with Windows and reaches the real graphics card. Elsewhere, use Chromium.
-  channel: process.env.BROWSER_CHANNEL ?? (process.platform === 'win32' ? 'msedge' : 'chromium'),
-  args: ['--enable-unsafe-webgpu', '--ignore-gpu-blocklist'],
-});
+const browser = await openBrowser();
 
 async function shoot(path, size) {
   const [width, height] = size.split('x').map(Number);
@@ -28,14 +20,14 @@ async function shoot(path, size) {
     }
   });
   page.on('pageerror', (error) => console.log(label, 'page error', error.message.slice(0, 500)));
-  const url = new URL(path, base);
+  const url = new URL(path, BASE_URL);
   if (flags.includes('--webgl')) url.searchParams.set('renderer', 'webgl');
   const tier = flags.find((flag) => flag.startsWith('--tier='));
   if (tier) url.searchParams.set('tier', tier.split('=')[1]);
   const started = performance.now();
   await page.goto(url.href);
   try {
-    await page.locator('[data-ready=true]').waitFor({ timeout: 45_000 });
+    await page.locator('[data-stage=live]').waitFor({ timeout: 45_000 });
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   } catch {
     console.log(label, 'never became ready');

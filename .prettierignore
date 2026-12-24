@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+**/fixtures/*.json
+**/audio-api.ts
+.next
+.venv

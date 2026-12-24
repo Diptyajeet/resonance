@@ -73,7 +73,10 @@ const anyAnalysis: fc.Arbitrary<Analysis> = fc
   .chain(({ duration, points, cuts, tempo, clear }) => {
     const edges = [0, ...cuts.sort((a, b) => a - b), 1].map((v) => v * duration);
     const count = edges.length - 1;
-    const beats = Array.from({ length: Math.floor((duration * tempo) / 60) }, (_, i) => (i * 60) / tempo);
+    const beats = Array.from(
+      { length: Math.floor((duration * tempo) / 60) },
+      (_, i) => (i * 60) / tempo,
+    );
     return fc
       .record({
         curves: fc.tuple(...Array.from({ length: 8 }, () => list(points))),
@@ -84,44 +87,42 @@ const anyAnalysis: fc.Arbitrary<Analysis> = fc
         percussive: unit,
         strength: unit,
       })
-      .map(
-        (v): Analysis => ({
-          ...seeds[0]!.analysis,
-          source: { sha256: '0', duration, loudness: -12 },
-          rhythm: {
-            tempo,
-            tempoConfidence: clear ? 1 : 0,
-            clear,
-            beats,
-            beatStrength: beats.map(() => v.strength),
-          },
-          harmony: { ...seeds[0]!.analysis.harmony, chroma: v.chroma },
-          structure: {
-            sections: v.energy.map((energy, i) => ({
-              start: edges[i]!,
-              end: edges[i + 1]!,
-              group: v.group[i]!,
-              energy,
-              chroma: v.chroma,
-            })),
-            peak: 0,
-            peakRepeats: false,
-          },
-          stems: { harmonic: 1 - v.percussive, percussive: v.percussive },
-          curves: {
-            step: duration / points,
-            energy: v.curves[0]!,
-            onset: v.curves[1]!,
-            low: v.curves[2]!,
-            percussive: v.curves[3]!,
-            brightness: v.curves[4]!,
-            roughness: v.curves[5]!,
-            tension: v.curves[6]!,
-            pitchClarity: v.curves[7]!,
-            pitch: v.pitch,
-          },
-        }),
-      );
+      .map((v): Analysis => ({
+        ...seeds[0]!.analysis,
+        source: { sha256: '0', duration, loudness: -12 },
+        rhythm: {
+          tempo,
+          tempoConfidence: clear ? 1 : 0,
+          clear,
+          beats,
+          beatStrength: beats.map(() => v.strength),
+        },
+        harmony: { ...seeds[0]!.analysis.harmony, chroma: v.chroma },
+        structure: {
+          sections: v.energy.map((energy, i) => ({
+            start: edges[i]!,
+            end: edges[i + 1]!,
+            group: v.group[i]!,
+            energy,
+            chroma: v.chroma,
+          })),
+          peak: 0,
+          peakRepeats: false,
+        },
+        stems: { harmonic: 1 - v.percussive, percussive: v.percussive },
+        curves: {
+          step: duration / points,
+          energy: v.curves[0]!,
+          onset: v.curves[1]!,
+          low: v.curves[2]!,
+          percussive: v.curves[3]!,
+          brightness: v.curves[4]!,
+          roughness: v.curves[5]!,
+          tension: v.curves[6]!,
+          pitchClarity: v.curves[7]!,
+          pitch: v.pitch,
+        },
+      }));
   });
 
 describe.each(FAMILIES)('%s', (family) => {

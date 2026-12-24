@@ -47,7 +47,9 @@ export function createGlass() {
   const path = depth.mul(2).div(facing.max(0.22));
   const absorbed = exp(log(tint).mul(path.mul(12).add(0.45)));
   // Light from the wall behind and the key above, carried through the body of the glass.
-  const behind = dot(normalWorld, normalize(vec3(-0.25, 0.75, -0.6))).mul(0.5).add(0.5);
+  const behind = dot(normalWorld, normalize(vec3(-0.25, 0.75, -0.6)))
+    .mul(0.5)
+    .add(0.5);
   // The moment being heard carries its own light.
   const away = moment.sub(playhead).div(0.045);
   const heard = exp(away.mul(away).negate());
@@ -61,9 +63,9 @@ export function createGlass() {
     depthWrite: false,
     envMapIntensity: 0.9,
   });
-  inner.emissiveNode = absorbed.mul(mix(float(0.05), float(0.55), behind.mul(behind))).add(
-    absorbed.mul(tint).mul(heard).mul(0.3),
-  );
+  inner.emissiveNode = absorbed
+    .mul(mix(float(0.05), float(0.55), behind.mul(behind)))
+    .add(absorbed.mul(tint).mul(heard).mul(0.3));
 
   // Thin glass lets the next loop show through. Thick glass hides it.
   inner.opacityNode = mix(float(0.5), float(0.96), smoothstep(0.02, 0.16, path));

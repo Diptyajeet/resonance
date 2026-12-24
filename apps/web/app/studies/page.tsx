@@ -17,8 +17,9 @@ const pieces = Object.entries(SEEDS).map(([slug, { title, analysis }]) => ({
 export default function Studies() {
   return (
     <main className="relative h-dvh min-h-[560px] overflow-hidden">
-      <Suspense>
+      <Suspense fallback={null}>
         <Stage
+          still="studies"
           pieces={pieces.map(({ slug, moment }) => ({ slug, moment }))}
           label="Three glass ribbons side by side, one for each track."
         />

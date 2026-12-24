@@ -2,10 +2,12 @@
   "name": "resonance",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.12" },
+  "engines": {
+    "node": ">=22.12"
+  },
   "packageManager": "pnpm@12.30.1",
   "scripts": {
-    "setup": "node scripts/setup.mjs",
+    "audio:install": "uv sync --project services/audio",
     "dev": "node scripts/dev.mjs",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
@@ -15,13 +17,17 @@
     "seed": "node scripts/audio.mjs python -m resonance_audio.seed",
     "contract": "node scripts/contract.mjs",
     "contract:check": "node scripts/contract.mjs --check",
-    "format": "prettier --write \"**/*.{ts,tsx,mjs,css,json}\""
+    "format": "prettier --write \"**/*.{ts,tsx,mjs,css,json}\"",
+    "start": "pnpm --filter @resonance/web start",
+    "bench:audio": "node scripts/audio.mjs python -m resonance_audio.bench",
+    "bench:frames": "node scripts/bench-frames.mjs",
+    "stills": "node scripts/stills.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "openapi-typescript": "latest",
+    "openapi-typescript": "^7.13.0",
     "prettier": "^3.10.3",
     "turbo": "^2.11.17",
     "typescript": "~6.0.3",

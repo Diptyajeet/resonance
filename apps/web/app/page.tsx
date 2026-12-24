@@ -16,8 +16,9 @@ export default function Page() {
   ];
   return (
     <main className="relative h-dvh min-h-[560px] overflow-hidden">
-      <Suspense>
+      <Suspense fallback={null}>
         <Stage
+          still="undertow"
           pieces={[{ slug: 'undertow', moment }]}
           label={`${title}: a coiled glass ribbon, widest where the chorus is loudest.`}
         />
