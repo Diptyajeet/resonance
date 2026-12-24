@@ -82,8 +82,23 @@ export default async function Admin() {
                 </Link>
                 , {report.reason}, {day(report.createdAt)}
               </p>
+              {report.comment && (
+                <blockquote className="border-l border-line pl-3 whitespace-pre-line">
+                  {report.comment}
+                </blockquote>
+              )}
               {report.details && <p className="whitespace-pre-line">{report.details}</p>}
-              <AdminButtons path={`report/${report.id}`} actions={[['close', 'Close']]} />
+              <AdminButtons
+                path={`report/${report.id}`}
+                actions={
+                  report.comment
+                    ? [
+                        ['remove', 'Delete the comment'],
+                        ['close', 'Close'],
+                      ]
+                    : [['close', 'Close']]
+                }
+              />
             </li>
           ))}
         </List>

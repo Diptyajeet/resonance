@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { messageOf, send } from '@/lib/api';
 import { Button, Field, inputClass, Problem } from './ui';
 
@@ -12,16 +12,19 @@ const REASONS = [
   ['other', 'Something else'],
 ];
 
-export function ReportButton({ id }: { id: string }) {
+/** `path` is what the report is about, such as sculptures/<id>. */
+export function ReportButton({ path, what }: { path: string; what: 'piece' | 'comment' }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [problem, setProblem] = useState('');
   const [sent, setSent] = useState(false);
+  const title = useId();
+  const form = useId();
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
     try {
-      await send('POST', `/api/sculptures/${id}/report`, data);
+      await send('POST', `/api/${path}/report`, data);
       setSent(true);
     } catch (error) {
       setProblem(messageOf(error));
@@ -33,24 +36,24 @@ export function ReportButton({ id }: { id: string }) {
       <button
         type="button"
         onClick={() => dialog.current?.showModal()}
-        className="cursor-pointer py-1 text-quiet underline underline-offset-4"
+        className="cursor-pointer py-1 text-quiet underline-offset-4 hover:underline"
       >
-        Report this piece
+        Report this {what}
       </button>
       <dialog
         ref={dialog}
-        aria-labelledby="report"
+        aria-labelledby={title}
         className="m-auto w-[min(440px,calc(100vw-40px))] rounded-sm border border-line bg-room p-6 text-[13px] text-text backdrop:bg-black/70"
       >
-        <h2 id="report" className="text-[17px] font-medium">
-          Report this piece
+        <h2 id={title} className="text-[17px] font-medium">
+          Report this {what}
         </h2>
         {sent ? (
           <p role="status" className="mt-4">
             Thank you. Someone will look at it.
           </p>
         ) : (
-          <form id="report-form" onSubmit={submit} className="mt-4 grid gap-4">
+          <form id={form} onSubmit={submit} className="mt-4 grid gap-4">
             <Field label="What is wrong?">
               <select name="reason" className={`${inputClass} bg-room`}>
                 {REASONS.map(([value, text]) => (
@@ -74,7 +77,7 @@ export function ReportButton({ id }: { id: string }) {
         )}
         <div className="mt-5 flex gap-3">
           {!sent && (
-            <Button type="submit" form="report-form">
+            <Button type="submit" form={form}>
               Send
             </Button>
           )}

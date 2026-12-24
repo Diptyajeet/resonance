@@ -17,7 +17,9 @@ import { describe, madeOf } from '@/lib/describe';
 import { STAGES } from '@/lib/growth';
 import { loadForm } from '@/lib/load-form';
 import { Player } from '@/lib/player';
+import { noteAt, type Note } from '@/lib/notes';
 import type { Work } from '@/lib/works';
+import { PlayerContext } from './player-context';
 import { QualityMenu } from './quality-menu';
 import { SiteHeader } from './site-header';
 import { Stage } from './stage';
@@ -36,6 +38,8 @@ interface Props {
   short?: boolean;
   /** Where to report that somebody pressed play. */
   countAt?: string;
+  /** Comments, shown for a moment when the music reaches them. */
+  notes?: Note[];
   children?: ReactNode;
 }
 
@@ -56,6 +60,7 @@ export function SculptureView(props: Props) {
     grow = false,
     short = false,
     countAt,
+    notes = [],
     children,
   } = props;
   const [player, setPlayer] = useState<Player>();
@@ -225,6 +230,7 @@ export function SculptureView(props: Props) {
             </div>
           )}
         </div>
+        {started && notes.length > 0 && player && <PassingNote player={player} notes={notes} />}
         <div className={`flex min-h-12 items-center gap-4 ${stage ? 'invisible' : ''}`}>
           <PlayButton player={player} title={title} />
           {full && player && <Scrubber player={player} cuts={work.cuts} />}
@@ -236,9 +242,35 @@ export function SculptureView(props: Props) {
     </main>
   );
   return (
-    <>
+    <PlayerContext value={player}>
       {view}
       {children}
-    </>
+    </PlayerContext>
+  );
+}
+
+/** Hidden from screen readers, which have the whole list below and need no interruptions. */
+function PassingNote({ player, notes }: { player: Player; notes: Note[] }) {
+  const [note, setNote] = useState<Note>();
+  useEffect(() => {
+    const look = () => setNote(noteAt(notes, player.time()));
+    const timer = setInterval(look, 250);
+    const stop = player.subscribe(look);
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
+  }, [player, notes]);
+  return (
+    <p
+      aria-hidden
+      className={`h-10 max-w-[52ch] overflow-hidden transition-opacity duration-300 ${note ? 'opacity-100' : 'opacity-0'}`}
+    >
+      {note && (
+        <>
+          <span className="text-quiet">{note.name}</span> {note.text}
+        </>
+      )}
+    </p>
   );
 }

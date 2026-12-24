@@ -18,7 +18,7 @@ type Visibility = 'private' | 'unlisted' | 'public';
 const VISIBILITY: Record<Visibility, [name: string, meaning: string]> = {
   private: ['Private', 'Only you can see it'],
   unlisted: ['Unlisted', 'Anyone with the link can see it'],
-  public: ['Public', 'Listed with the other works'],
+  public: ['Public', 'Anyone can find it in the gallery'],
 };
 
 interface Props {

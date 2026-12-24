@@ -3,6 +3,8 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { connection } from 'next/server';
 import type { ReactNode } from 'react';
+import { VisitorProvider } from '@/components/visitor';
+import { currentUser } from '@/server/auth';
 import './globals.css';
 
 const label = localFont({
@@ -21,9 +23,12 @@ export const viewport: Viewport = { themeColor: '#08090a' };
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Every page needs a fresh nonce for its scripts, so none can be built ahead of time.
   await connection();
+  const user = await currentUser();
   return (
     <html lang="en" className={label.variable}>
-      <body>{children}</body>
+      <body>
+        <VisitorProvider id={user?.id ?? null}>{children}</VisitorProvider>
+      </body>
     </html>
   );
 }

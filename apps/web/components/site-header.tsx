@@ -1,9 +1,10 @@
 import { PRODUCT_NAME } from '@resonance/shared';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { NewsLink } from './visitor';
 
 const LINKS = [
-  ['/works', 'Works'],
+  ['/gallery', 'Gallery'],
   ['/create', 'Create'],
   ['/studio', 'Studio'],
 ];
@@ -27,6 +28,7 @@ export function SiteHeader({ over = false, children }: { over?: boolean; childre
             {name}
           </Link>
         ))}
+        <NewsLink />
         {children}
       </nav>
     </header>

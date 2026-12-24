@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { SculptureView } from '@/components/sculpture-view';
+import { PiecePage } from '@/components/piece-page';
 import { allWorks, findWork } from '@/lib/works';
+import { currentUser } from '@/server/auth';
+import { getDb } from '@/server/db';
+import { findSculpture } from '@/server/sculptures';
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -17,5 +20,13 @@ export default async function WorkPage({ params }: Props) {
   const at = works.findIndex((work) => work.slug === slug);
   if (at < 0) notFound();
   const { slug: nextSlug, title } = works[(at + 1) % works.length]!;
-  return <SculptureView key={slug} work={works[at]!} next={{ slug: nextSlug, title }} />;
+  const db = await getDb();
+  return (
+    <PiecePage
+      db={db}
+      piece={await findSculpture(db, slug, null)}
+      viewer={await currentUser()}
+      next={{ slug: nextSlug, title }}
+    />
+  );
 }

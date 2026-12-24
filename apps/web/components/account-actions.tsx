@@ -27,8 +27,8 @@ export function AccountActions() {
       <section className="mt-6 grid gap-3 border-t border-line pt-6">
         <h2 className="font-medium">Your data</h2>
         <p>
-          A file with your profile, your sculptures and their measurements. It has links to your
-          tracks that work for one hour.
+          A file with your profile, your sculptures and their measurements, and your likes, comments
+          and collections. It has links to your tracks that work for one hour.
         </p>
         <a
           href="/api/account/export"

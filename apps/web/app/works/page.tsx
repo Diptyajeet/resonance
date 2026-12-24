@@ -1,18 +1,50 @@
-import { formatTime } from '@resonance/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ViewTransition } from 'react';
+import { z } from 'zod';
 import { SiteHeader } from '@/components/site-header';
-import { madeOf } from '@/lib/describe';
-import { allWorks } from '@/lib/works';
+import { Button, inputClass } from '@/components/ui';
+import { WorkGrid } from '@/components/work-grid';
+import { FAMILY_NAMES } from '@/lib/describe';
 import { getDb } from '@/server/db';
-import { listPublic } from '@/server/sculptures';
+import { FAMILIES } from '@/server/schema';
+import { countPublic, listPublic, SORTS } from '@/server/sculptures';
 
 export const metadata: Metadata = { title: 'All works' };
 
-export default async function Works() {
-  const works = allWorks();
-  const visitors = await listPublic(await getDb());
+const ON_A_PAGE = 24;
+const SORT_NAMES = { new: 'Newest first', title: 'By title', plays: 'Most played' };
+
+/** Anything unexpected in the address falls back to the plain list. */
+const asked = z.object({
+  q: z.string().trim().max(80).catch(''),
+  family: z.enum(FAMILIES).optional().catch(undefined),
+  sort: z.enum(SORTS).catch('new'),
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+});
+
+export default async function Works({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[]>>;
+}) {
+  const { q, family, sort, page } = asked.parse(await searchParams);
+  const db = await getDb();
+  const search = { text: q, family, sort };
+  const [pieces, total] = await Promise.all([
+    listPublic(db, { ...search, most: ON_A_PAGE, skip: (page - 1) * ON_A_PAGE }),
+    countPublic(db, search),
+  ]);
+  const pages = Math.max(1, Math.ceil(total / ON_A_PAGE));
+  const address = (to: number) => {
+    const query = new URLSearchParams({
+      ...(q && { q }),
+      ...(family && { family }),
+      ...(sort !== 'new' && { sort }),
+      ...(to > 1 && { page: String(to) }),
+    });
+    return query.size ? `/works?${query}` : '/works';
+  };
+  const selectClass = `${inputClass} w-auto! bg-room`;
   return (
     <>
       <SiteHeader>
@@ -26,56 +58,69 @@ export default async function Works() {
       <main className="mx-auto max-w-[1680px] px-5 pb-20 text-[13px] md:px-10">
         <h1 className="mt-14 text-[22px] font-medium md:mt-20">All works</h1>
         <p className="mt-1 max-w-[52ch] text-quiet">
-          {works.length} original tracks, made in code. Each one grew into its own sculpture.
+          Each track grew into its own sculpture.{' '}
+          <Link href="/gallery" className="underline underline-offset-4">
+            Walk among them in the gallery
+          </Link>
         </p>
-        <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-8 xl:grid-cols-4">
-          {works.map(({ slug, title, family, tempo, key, duration }) => (
-            <li key={slug}>
-              <Link href={`/works/${slug}`} className="group block">
-                <ViewTransition name={`work-${slug}`} default="none" share="auto">
-                  <img
-                    src={`/stills/${slug}-square.webp`}
-                    alt=""
-                    width={640}
-                    height={640}
-                    loading="lazy"
-                    className="aspect-square w-full bg-black"
-                  />
-                </ViewTransition>
-                <h2 className="mt-3 font-medium underline-offset-4 group-hover:underline">
-                  {title}
-                </h2>
-              </Link>
-              <p className="mt-0.5 text-quiet">
-                {madeOf(family)}
-                <br />
-                {tempo === null ? 'Pulse unclear' : `${tempo} BPM`}, {key}
-                <br />
-                {formatTime(duration)}
-              </p>
-            </li>
-          ))}
-        </ul>
-        {visitors.length > 0 && (
-          <section className="mt-20">
-            <h2 className="text-[17px] font-medium">From visitors</h2>
-            <ul className="mt-5 max-w-[880px] border-t border-line">
-              {visitors.map(({ id, title, owner, family, material }) => (
-                <li key={id} className="border-b border-line">
-                  <Link
-                    href={`/s/${id}`}
-                    className="group grid gap-x-6 gap-y-0.5 py-4 sm:grid-cols-[1fr_12rem_12rem]"
-                  >
-                    <span className="truncate font-medium underline-offset-4 group-hover:underline">
-                      {title}
-                    </span>
-                    <span className="text-quiet">{madeOf(family!, material)}</span>
-                    <span className="truncate text-quiet">{owner}</span>
-                  </Link>
-                </li>
+        <form role="search" className="mt-8 flex flex-wrap items-end gap-3">
+          <label className="grid min-w-0 flex-1 basis-60 gap-1.5 sm:max-w-80">
+            <span className="font-medium">Title or maker</span>
+            <input name="q" type="search" defaultValue={q} maxLength={80} className={inputClass} />
+          </label>
+          <label className="grid gap-1.5">
+            <span className="font-medium">Family</span>
+            <select name="family" defaultValue={family ?? ''} className={selectClass}>
+              <option value="">All</option>
+              {FAMILIES.map((name) => (
+                <option key={name} value={name}>
+                  {FAMILY_NAMES[name]}
+                </option>
               ))}
-            </ul>
-          </section>
+            </select>
+          </label>
+          <label className="grid gap-1.5">
+            <span className="font-medium">Order</span>
+            <select name="sort" defaultValue={sort} className={selectClass}>
+              {SORTS.map((name) => (
+                <option key={name} value={name}>
+                  {SORT_NAMES[name]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button type="submit" look="quiet">
+            Search
+          </Button>
+        </form>
+        <p role="status" className="mt-6 text-quiet">
+          {total === 1 ? '1 work' : `${total.toLocaleString('en')} works`}
+          {(q || family) && (
+            <>
+              {' found. '}
+              <Link href="/works" className="underline underline-offset-4">
+                Show all
+              </Link>
+            </>
+          )}
+        </p>
+        <WorkGrid pieces={pieces} />
+        {pages > 1 && (
+          <nav aria-label="Pages" className="mt-14 flex items-center gap-6">
+            {page > 1 && (
+              <Link href={address(page - 1)} className="py-1 underline underline-offset-4">
+                Previous
+              </Link>
+            )}
+            <span className="text-quiet">
+              Page {page} of {pages}
+            </span>
+            {page < pages && (
+              <Link href={address(page + 1)} className="py-1 underline underline-offset-4">
+                Next
+              </Link>
+            )}
+          </nav>
         )}
       </main>
     </>
