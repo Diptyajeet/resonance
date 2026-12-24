@@ -1,5 +1,33 @@
 # Progress
 
+## Done: M3, the backend
+
+Built on branch `m3-backend`.
+
+- Accounts with confirmed addresses, password reset, data export and deletion
+- Uploads in parts that go on after a lost connection, recording in the browser, file type checked from the bytes
+- Queue with leases, retries, turns between people, and a list of jobs that gave up
+- Live progress, then growth in three stages from the real measurements
+- Studio, private, unlisted and public pieces, reports, takedowns with strikes, a first admin page
+- Pages: `/create`, `/studio`, `/studio/[id]`, `/s/[id]`, `/account`, `/takedown`, `/admin` and sign-in
+
+Done when:
+
+| Requirement | Shown by |
+|---|---|
+| Killing the worker during a job loses nothing | `test/server/worker-death.test.ts` kills a real worker while it measures. A second one finishes, with one result |
+| Private tracks stay private | `test/server/access.test.ts` tries every route as a stranger, another member and an admin, and 60 random states |
+
+The race tests ran on 24 December 2026 against a real Postgres on this computer, with ten workers at once.
+
+| Round | Weakest points | Change |
+|---|---|---|
+| 1 | First stage of growth over before the 3D view was ready, Studio columns out of order, file names as titles | Growth waits for the view, fixed columns, readable titles |
+| 2 | Player and facts competed with the growth | They appear when it has finished |
+| 3 | None that hold up the milestone | |
+
+Pictures are in `docs/visual-log/m3`.
+
 ## Done: M2, the instrument
 
 - 24 original tracks, made in code, encoded and analysed
@@ -21,9 +49,9 @@ Critique by round. Pictures are in `docs/visual-log/m2`:
 
 Analysis, the glass ribbon and the style frame, which the owner approved. Pictures are in `docs/visual-log/m1`.
 
-## Next: M3, the backend
+## Next: M4, the gallery
 
-Accounts, uploads, storage and the analysis queue, as the brief describes. Read `DECISIONS.md` and `ARCHITECTURE.md` first.
+As the brief describes: search, similar pieces, embeds. Read `DECISIONS.md` and `ARCHITECTURE.md` first. Every new list must use `listPublic` or its rule `standing` in `server/sculptures.ts`, and needs a case in `test/server/access.test.ts`.
 
 ## Known problems
 
@@ -32,4 +60,8 @@ Accounts, uploads, storage and the analysis queue, as the brief describes. Read 
 - Accuracy on real recordings is unknown
 - Section joins are sometimes wrong. Cathedral Tide and Night Ferry get more sections than were composed, Basalt fewer
 - On a phone, the four pieces on `/families` are small
-- `SECURITY.md` and `STUDY_GUIDE.md` are not written yet
+- R2, Resend and a hosted Postgres have never been tried. Only their local versions have
+- Uploaded pieces have no still picture for browsers without 3D
+- The first start after installing can take most of a minute before the worker accepts tracks, because Python loads its libraries
+- `/admin` does not show storage use yet. That is part of M6
+- `STUDY_GUIDE.md` is not written yet

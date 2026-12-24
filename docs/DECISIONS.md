@@ -25,3 +25,15 @@
 | Shared memory headers on every page | The live meter then costs no messages. It falls back to messages without them | Messages only |
 | The tier never rises while running | The screen's refresh rate hides spare time, so a rise would be a guess | Stepping up and down |
 | axe for accessibility tests | The brief asks for it. Development only | None |
+| The queue is a Postgres table | It commits together with the piece it belongs to, and nothing else has to run | Redis or a queue service |
+| The worker asks for work | It needs no public address, and a busy worker is never pushed. It has to run all the time | The web app calling the worker |
+| A private piece answers "not found", also to admins | "Not allowed" would confirm that it exists | 403 |
+| Pieces start private | Nothing is shared by accident. New accounts are offered a link first, not the public list | Starting as unlisted, as the brief suggests |
+| Growth plays after measuring, in stages | The measurements arrive within a second of each other at the end. Each stage uses only what was known by then | Pretending to draw during the analysis |
+| Uploads in 5 MB parts | The smallest that R2 allows. A lost connection costs one part | One request |
+| Recordings are turned into WAV in the browser | Browser recordings have no length and cannot be moved through | Uploading them as they are |
+| Pages are made for each request | A strict Content Security Policy needs a fresh nonce every time | Pages built ahead of time |
+| Visitors' addresses are kept only as keyed hashes | Limits and play counts need to tell visitors apart, not know who they are | Plain addresses |
+| Similar pieces wait for M4 | Nothing uses pgvector before the gallery | Adding it now |
+| better-auth, drizzle-orm, drizzle-kit, pglite | Named in the brief | None |
+| pg, aws4fetch, zod | Postgres driver, signed links for R2 in 6 kB, checks on input | The AWS SDK, many times larger |

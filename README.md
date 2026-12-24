@@ -4,11 +4,14 @@ Every song becomes a sculpture, grown from its rhythm, pitch and energy.
 
 ![A glass ribbon, a lacquered flower, a standing stone and a school of metal blades, all grown from one track](docs/visual-log/m2/families-final.png)
 
-One track, four families. **Status: milestone 2 of 6.** You can play the 24 tracks and explore their sculptures. There is no upload, login or public gallery yet. [docs/PROGRESS.md](docs/PROGRESS.md) says what comes next.
+One track, four families. **Status: milestone 3 of 6.** You can grow sculptures from your own tracks and share them. There is no searchable gallery and no listening room yet. [docs/PROGRESS.md](docs/PROGRESS.md) says what comes next.
 
 ## What works
 
 - Measures tempo, beats, key, timbre, sections and repeats, and says so when a key or pulse is unclear
+- Takes your own MP3, WAV, FLAC, OGG or M4A file, or a recording from the browser, and grows its sculpture in front of you
+- Keeps pieces private until you share them by link or list them publicly. You choose name, family and material
+- Loses no work when the analysis stops in the middle: another worker takes over
 - Grows one of four families from those measurements. The same track always gives the same form
 - The sculpture follows the music. Drag along it to move through the track, or beside it to turn it
 - "Read the form" explains what each part means
@@ -24,11 +27,11 @@ pnpm audio:install
 pnpm dev
 ```
 
-Open <http://localhost:3100>. After installation this works without internet.
+Open <http://localhost:3100>. After installation this works without internet. Your account, tracks and database stay in `.data`, and the link that confirms your address appears in the terminal.
 
 | Command | Does |
 |---|---|
-| `pnpm test` | Form, player and audio tests |
+| `pnpm test` | Form, server, permission, queue and audio tests |
 | `pnpm build`, then `pnpm test:e2e` | Browser tests on the production build |
 | `pnpm lint`, `pnpm typecheck`, `pnpm contract:check` | Code checks |
 | `pnpm seed` | Composes, encodes and analyses the 24 tracks again |
@@ -46,10 +49,13 @@ From [docs/BENCHMARKS.md](docs/BENCHMARKS.md): Intel Core Ultra 5 125H with inte
 
 ## Limitations
 
+- Never deployed. The online storage (R2), database and email are written but have not been tried with real accounts
+- Sculptures from uploads have no still picture yet, so without 3D only the labels show
+- A link to a sound file that was already opened keeps working for up to an hour after the piece is made private
 - High is too slow for the integrated graphics it was tested on
 - Tested in Edge on one Windows laptop. Phones, Safari and Firefox are untested
 - Tempo may be counted at half or double speed
 - Accuracy is tested on synthesised music only, not on real recordings
 - The CI workflow has not run yet, because the repository has no remote
 
-More: [how it is built](docs/ARCHITECTURE.md), [what each shape means](docs/FORM.md)
+More: [how it is built](docs/ARCHITECTURE.md), [what each shape means](docs/FORM.md), [security](docs/SECURITY.md)

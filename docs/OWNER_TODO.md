@@ -1,7 +1,46 @@
 # For the owner
 
-1. **To put the site online:** create a GitHub repository, push, and import it at a host that runs Next.js, such as Vercel. Set the root directory to `apps/web` and allow files outside it. No keys or variables are needed. This has not been tried, so check that `/works/undertow` plays and that `main` has `data-meter="shared"` after pressing play.
-2. **When you want CI:** the workflow in `.github/workflows/ci.yml` runs after the first push. It has never run, so expect to check the first run.
-3. **If you can, try the site on a phone and on a computer with its own graphics card.** Neither has been tested.
+Nothing here is needed to use Resonance on your own computer.
 
-Accounts and keys are not needed until the backend milestone.
+## See the admin page locally
+
+Put your address in `ADMIN_EMAILS`, start the app, make an account with that address and open `/admin`. In PowerShell:
+
+```powershell
+$env:ADMIN_EMAILS = "you@example.com"; pnpm dev
+```
+
+## Put it online
+
+None of this has been tried. Each account is yours to make. Check the current prices first: the audio worker has to run all the time, which free plans often do not allow.
+
+1. **GitHub:** create a repository and push. The workflow in `.github/workflows/ci.yml` then runs for the first time, so check that run.
+2. **Postgres**, for example Neon: create a database and copy its address to `DATABASE_URL`. Then create the tables with `pnpm --filter @resonance/web db:migrate`, with `DATABASE_URL` set.
+3. **Cloudflare R2:** create a private bucket and an access key for that bucket only. Fill in the four `R2_` variables. Browsers send files straight to it, so give the bucket this CORS rule, with your own address:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["https://your-site.example"],
+       "AllowedMethods": ["GET", "PUT"],
+       "AllowedHeaders": ["*"],
+       "ExposeHeaders": ["ETag"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+   Add a lifecycle rule that ends unfinished uploads after two days.
+4. **Resend:** confirm your domain, then set `RESEND_API_KEY` and `MAIL_FROM`.
+5. **Web app**, for example Vercel: import the repository, set the root directory to `apps/web` and allow files outside it. Set every variable under "Web app, online" in `.env.example`, and `ADMIN_EMAILS`.
+6. **Audio worker**, on any host that runs a Python process all the time with 1 GB of memory: start `uv run uvicorn resonance_audio.api:app` in `services/audio`, with `WEB_URL` and `WORKER_TOKEN`. It only calls out, so it needs no public address.
+7. **Check:** upload a track, publish it, open it in a private window, and press play. `main` should have `data-meter="shared"`.
+
+## Before strangers use it
+
+- Read `/takedown` and decide whether it fits the law where you live. It was not written by a lawyer
+- Someone has to read `/admin` regularly
+
+## If you can
+
+Try the site on a phone and on a computer with its own graphics card. Neither has been tested.
