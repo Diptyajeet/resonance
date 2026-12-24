@@ -99,7 +99,7 @@ function glass(live: Live): THREE.NodeMaterial[] {
 
 /**
  * Glass for the gallery, where several pieces stand close by. It carries light and shines like
- * the real one, but does not bend what is behind it, which would draw the whole room again.
+ * the real one, but does not bend what is behind it, which would need a copy of the whole picture.
  */
 export function simpleGlass(live: Live): THREE.NodeMaterial {
   const { tint, depth, position } = surface(live);

@@ -230,8 +230,10 @@ function Editor({ id, owner, work, visibility, removed, link, suggested }: Props
         </p>
         <Problem>{problem}</Problem>
       </div>
-      <ExportPiece work={work} maker={owner} />
-      <div className="md:self-start">
+      <div className="md:row-span-2">
+        <ExportPiece work={work} maker={owner} />
+      </div>
+      <div className="md:self-end">
         <Delete id={id} />
       </div>
     </section>

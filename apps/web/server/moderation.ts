@@ -1,8 +1,9 @@
 import 'server-only';
-import { and, count, desc, eq, isNull, sql, sum } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, ne, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { newId, type Db } from './db';
 import { siteUrl } from './env';
+import { HOUSE } from './house';
 import { notFound } from './http';
 import { sendMail } from './mail';
 import {
@@ -90,13 +91,14 @@ export const deadJobs = (db: Db) =>
 /** What the sound files and the pictures take up, in bytes, and who uses the most. */
 export async function storageUse(db: Db) {
   const total = sum(track.bytes).mapWith(Number);
-  const finished = isNull(upload.trackId);
+  // The site's own tracks are part of the site, not of the storage.
+  const stored = and(isNull(upload.trackId), ne(track.ownerId, HOUSE));
   const [[sounds], [pictures], [waiting], people] = await Promise.all([
     db
       .select({ files: count(), bytes: total })
       .from(track)
       .leftJoin(upload, eq(upload.trackId, track.id))
-      .where(finished),
+      .where(stored),
     db
       .select({
         files: count(),
@@ -112,7 +114,7 @@ export async function storageUse(db: Db) {
       .from(track)
       .innerJoin(user, eq(user.id, track.ownerId))
       .leftJoin(upload, eq(upload.trackId, track.id))
-      .where(finished)
+      .where(stored)
       .groupBy(user.id)
       .orderBy(desc(sum(track.bytes)), user.id)
       .limit(5),

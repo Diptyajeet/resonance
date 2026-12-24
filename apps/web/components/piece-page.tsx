@@ -57,7 +57,7 @@ export async function PiecePage({
       short
       countAt={mine ? undefined : `/api/sculptures/${id}/plays`}
     >
-      <div className="mx-auto grid max-w-[1680px] gap-x-16 gap-y-14 border-t border-line px-5 py-10 text-[13px] md:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] md:px-10">
+      <div className="grid gap-x-16 gap-y-14 border-t border-line px-5 py-10 text-[13px] md:grid-cols-[minmax(0,60rem)_minmax(0,24rem)] md:justify-between md:px-10">
         <div className="grid content-start gap-10">
           <section aria-label="About this piece" className="grid gap-4">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">

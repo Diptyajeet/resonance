@@ -18,7 +18,7 @@ export function SiteHeader({ over = false, children }: { over?: boolean; childre
       <Link href="/" className="py-1 font-medium">
         {PRODUCT_NAME}
       </Link>
-      <nav aria-label="Main" className="flex items-center gap-4 sm:gap-6">
+      <nav aria-label="Main" className="flex items-center gap-3 sm:gap-6">
         {LINKS.map(([href, name]) => (
           <Link
             key={href}
