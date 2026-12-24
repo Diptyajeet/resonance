@@ -50,3 +50,13 @@
 | `@electric-sql/pglite-pgvector` | pgvector for the local database | Comparing in JavaScript |
 | sharp | Turns drawn pictures into WebP. Next.js uses it too | Pure JavaScript encoders |
 | tsx (development only) | Runs the script that fills a test gallery with the server's own code | A second copy of that code |
+| One Durable Object for each room, which never sees the database | It owns the clock and who is there. The site alone decides what may be played, and says so in signed notes that last two minutes | A room service with its own access rules, which could drift from the site's |
+| Every message holds the whole state of the room | Small, and nobody who reconnects can have missed anything | Sending only changes |
+| Commands start 350 ms ahead | The message reaches everyone before the moment comes, so all start together | Starting on arrival |
+| The host's own player also follows the room | One path for everyone. The cost is a third of a second after pressing play | The host plays at once and the others catch up |
+| Small differences change the speed by up to 3%, more than 80 ms jumps | 3% is half a semitone and gone in a few seconds. A bigger gap would take too long that way | Only jumps, which can be heard |
+| Rooms are found only by their link, and guests need no account | A friend should be in with one click. A public list would need moderation | A list of open rooms |
+| Whoever opened the room gets control back when they return, unless they gave it away | It is their room, and giving it away was a choice | First come, first served |
+| A host who disappears keeps control for 8 seconds | A reload should not cost it. "Leave" passes it on at once | Passing it on at once, always |
+| Room and piece are saved in one small table | When a piece is hidden, the site knows which rooms to tell | Asking every room |
+| wrangler, `@cloudflare/workers-types` (development only) | Run and check the room service locally with Cloudflare's own runtime. Needs Node 22.19 | Cloudflare's Vitest plugin, which does not support Vitest 5 yet |

@@ -12,6 +12,7 @@ seed track -> audio service -> analysis (JSON) -> form (worker) -> sculpture
 | `packages/shared` | Types generated from the audio service |
 | `packages/form` | Turns an analysis into meshes. No browser or graphics code |
 | `apps/web` | Next.js site: pages, player, 3D view |
+| `apps/rooms` | Listening rooms, on Cloudflare Durable Objects. Locally, Wrangler runs them |
 
 The sound and analyses of the seed works are files in `apps/web/public/tracks`. `server/seed.ts` adds a row for each to the database. Visitors' pieces live in the database and in storage.
 
@@ -70,6 +71,32 @@ A piece that stops being public loses its place at once. `/works` is the same co
 
 `/embed/[id]` is the only page that other websites may show in a frame. It never looks at the session, so it shows only what a stranger may see. It loads a picture first, and 3D and sound when someone presses play.
 
+## A listening room
+
+```text
+browser --"may I come in?"--> web app --signed ticket--> browser
+browser <==== WebSocket: state, clock, pulses ====> room (one Durable Object)
+web app --"this piece is private now"--> room
+```
+
+1. The web app checks the room and the piece as a stranger would see them, and signs a ticket that lasts two minutes. `packages/shared/src/tickets.ts` is used by both sides
+2. `apps/rooms/src/index.ts` checks the ticket and the page it comes from. Only then does it wake the room
+3. `listening-room.ts` holds the connections. The rules are in `state.ts`, without any network, so that they can be tested with random events
+4. The room says what plays as "position `at` at the moment `since`", in its own time. That stays true without further messages
+
+In the browser, `lib/together`:
+
+| File | Does |
+|---|---|
+| `connection.ts` | Enters, listens, and comes back after a lost connection. The music goes on meanwhile |
+| `clock.ts` | Asks the room for its time, 8 times quickly and then every 4 seconds. The middle of the five fastest answers counts |
+| `room-player.ts` | A `Player` whose buttons ask the room. It compares what is heard with what the room plays, 20 times a second |
+| `steer.ts` | Decides between nothing, a slightly different speed, and a jump |
+
+**Privacy:** the web app notes which pieces a room was given (`room_piece`) before it checks them. When a piece becomes private, is removed or deleted, it tells those rooms, and the music stops there. Tickets from before that moment are refused. If the room service does not answer, the daily tidying tries again.
+
+**Control** belongs to whoever opened the room. When the host leaves, it goes to the person who has been there longest. A room that stays empty for an hour forgets everything, and its link ends after 30 days.
+
 ## One clock
 
 `lib/player.ts` owns the time. It reads the audio element's position and takes away the delay before sound reaches the ears. Everything drawn asks the player. Nothing counts its own time, so nothing can drift.
@@ -93,4 +120,7 @@ Readings carry the audio clock's time. The frame loop picks the newest one that 
 | No 3D at all, or "Still picture" chosen | A still picture. Playing, moving through the track and the labels still work |
 | Graphics context lost | Starts again once, then the still picture |
 | Frames too slow | One tier down |
+| Connection to a room lost | The music goes on by the last known state while the browser tries again, less and less often |
+| The browser refuses the sound | A button to turn it on. The others are not disturbed |
+| Room service missing | No "Listen together" button. Everything else works |
 | No sound meter | Music and planned movement go on without live swelling |

@@ -20,6 +20,43 @@ One frame lasts 16.7 ms. The other 17 clicks were not caught. A click lasts 30 m
 
 This covers the path from the sound data to the picture that is drawn. The delay of the speakers and the screen is the browser's estimate and was not measured from outside. The browser was muted.
 
+## Two browsers in one listening room
+
+This is the "done when" of milestone 5. `pnpm build`, then `pnpm bench:rooms`. It takes about 80 seconds and starts its own app.
+
+Two separate Edge programs on one computer enter the same room. The track is replaced by one that clicks four times a second. In each browser, a listener between the track and the speakers notes the exact sample where a click begins, and the audio device says when that sample is heard. None of the app's own timing is used. Three runs in a row on 24 December 2026:
+
+| Difference between the two browsers | Median | 95th percentile | Worst | Clicks |
+|---|---|---|---|---|
+| One start, then 28 seconds left alone | 1.3 to 4.7 ms | 1.4 to 4.7 ms | 4.8 ms | 333 |
+| After 8 jumps by the host, once together again | 3.4 to 6.0 ms | 6.0 to 8.7 ms | 14.0 ms | 220 |
+| Coming in while the music plays, 3 times, once in time | 1.6 to 6.2 ms | 5.9 to 6.5 ms | 6.6 ms | 131 |
+
+| Other measure | Result |
+|---|---|
+| Drift over those 28 seconds | 0.0, 0.0 and 1.3 ms |
+| From the host's jump until both are within 20 ms | 0.50 to 0.74 s, of which 0.35 s is the planned start |
+| From coming in until within 20 ms | 0.59 to 0.89 s |
+| One browser pushed 100 ms out of time on purpose | Seen as 98 to 100 ms, back within 20 ms after 0.23 to 0.37 s |
+
+Each start lands a few milliseconds differently and then stays there, because differences under 8 ms are left alone. An earlier run, before the last change, reached 16.6 ms at worst after a jump. The rows "once together" leave out the moments before that, which the second table shows.
+
+Both browsers used the same speakers and the same clock. Across the internet, the clock can be wrong by up to half the difference between the way there and the way back. That was not measured.
+
+## Many people at once
+
+`pnpm bench:load`: 500 connections in 20 rooms from one Node program, on the same computer as the server. Everyone pings every 4 seconds and pulses every 3, which is far more than people do.
+
+| Measure | Result |
+|---|---|
+| 500 people entering at once | 1.8 s |
+| Answer to a ping | 8.5 ms median, 23 ms at the 95th percentile |
+| Pulses delivered | 4,162 a second, 9.9 ms median, 23 ms at the 95th percentile |
+| Connections lost | 0 |
+| One square of the gallery, 10 readers without a pause | 133 a second, 72 ms median, 105 ms at the 95th percentile |
+
+While all 500 enter, answers take up to half a second. This is Cloudflare's runtime on a laptop and says little about their servers.
+
 ## Frame rate
 
 `pnpm bench:frames`. Edge without a visible window, 1440x900 at device scale 2, 4 seconds each, pieces turning but not playing. The browser limits the rate to 60, so these numbers do not show how much time is to spare.

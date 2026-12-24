@@ -28,6 +28,14 @@ Interpolated values are clamped. With anti-aliasing, thickness can fall below ze
 
 All close materials are drawn once, too small to see, before the gallery appears. Otherwise the first piece of each kind stopped the picture for up to 0.6 s.
 
+## People in a room (`apps/web/lib/lights.ts`)
+
+Everyone is a small warm light beside or behind the piece. Two draw calls hold all of them: the points, and soft discs that always face the camera. In front, they looked like handles on the time line.
+
+- The glow falls off exponentially. A flat middle looked like a coin
+- A pulse swells in 0.18 s and sinks in 1.3 s. One person can send one every 0.4 s at most. With reduced motion nothing changes its size
+- The floor does not mirror the points, only the glow. Its blur tore something so small into grains
+
 ## After drawing
 
 Soft bloom, tone mapping, then FXAA.

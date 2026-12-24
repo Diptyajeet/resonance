@@ -6,6 +6,9 @@
 |---|---|---|
 | Someone opens a private piece | One rule for every page, route and list, also for search, similar pieces, the gallery, collections and news. Private and missing look the same | `server/sculptures.ts` |
 | Another website shows a page in a hidden frame | Only `/embed` may be framed. It has no account and nothing to press but play and a link | `proxy.ts` |
+| A private piece is heard in a listening room | A room gets only what a stranger may open, also from its owner. When a piece is hidden, the rooms that have it are told at once | `server/rooms.ts`, `server/withdraw.ts` |
+| Someone enters a room without the site, or from another page | Signed ticket for one room, two minutes long, and a check of the `Origin` header. The ticket is in no address, so in no log of addresses | `apps/rooms/src/index.ts` |
+| A guest takes over a room, or floods it | Only the host's commands count. Messages over 2,000 characters or 12 a second end the connection. 30 people and 3 tabs each at most | `apps/rooms/src` |
 | Hurtful comments | The writer and the owner of the piece can delete them, anyone can report them, an admin can remove them | `server/social.ts`, `server/moderation.ts` |
 | A route forgets its check | Routes are made with `route()`, which does not compile without saying who may call it | `server/http.ts` |
 | Another site acts for a signed-in visitor | Changes must come from our own origin, and the session cookie is `SameSite=Lax` | `server/http.ts`, Better Auth |
@@ -22,6 +25,8 @@ Deleting an account removes its files, pieces, analyses and jobs. A failed file 
 
 ## Known gaps
 
+- A host cannot send anyone out of a room. Opening a new one is the way out
+- Whoever is in a room sees the names and the internal ids of the others. An id only leads to that person's public page
 - Nobody outside the project has reviewed this
 - Links to sound files last an hour. One that was already given out keeps working for that time after a piece becomes private or is removed
 - Decoding strangers' files relies on FFmpeg inside PyAV. The worker has no database access, but it is not in a sandbox. Run it in its own container online, and keep PyAV up to date

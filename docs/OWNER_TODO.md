@@ -34,7 +34,22 @@ None of this has been tried. Each account is yours to make. Check the current pr
 4. **Resend:** confirm your domain, then set `RESEND_API_KEY` and `MAIL_FROM`.
 5. **Web app**, for example Vercel: import the repository, set the root directory to `apps/web` and allow files outside it. Set every variable under "Web app, online" in `.env.example`, and `ADMIN_EMAILS`. `vercel.json` tidies the gallery every night. Vercel sends `CRON_SECRET` with that request, and without it the request is refused.
 6. **Audio worker**, on any host that runs a Python process all the time with 1 GB of memory: start `uv run uvicorn resonance_audio.api:app` in `services/audio`, with `WEB_URL` and `WORKER_TOKEN`. It only calls out, so it needs no public address.
-7. **Check:** upload a track, publish it, open it in a private window, and press play. `main` should have `data-meter="shared"`.
+7. **Listening rooms**, on Cloudflare Workers: check that your plan includes Durable Objects. In `apps/rooms`, run these one after another. The second asks for a long random text:
+
+   ```powershell
+   pnpm exec wrangler login
+   ```
+
+   ```powershell
+   pnpm exec wrangler secret put ROOMS_SECRET
+   ```
+
+   ```powershell
+   pnpm exec wrangler deploy --var SITE_URL:https://your-site.example
+   ```
+
+   `SITE_URL` must match the address in the browser exactly, without a slash at the end. Give the web app the same `ROOMS_SECRET`, and `ROOMS_URL` with the address that the last command printed, starting with `wss://`. Without these two, the site simply has no rooms.
+8. **Check:** upload a track, publish it, open it in a private window, and press play. `main` should have `data-meter="shared"`. Then open a room, and join it from a second device in another network.
 
 ## Before strangers use it
 
@@ -43,4 +58,4 @@ None of this has been tried. Each account is yours to make. Check the current pr
 
 ## If you can
 
-Try the site on a phone and on a computer with its own graphics card. Neither has been tested.
+Try the site on a phone and on a computer with its own graphics card. Neither has been tested. For listening rooms, two real devices side by side are the best test: the measurements used two browsers on one computer.

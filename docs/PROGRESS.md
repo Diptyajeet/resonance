@@ -1,5 +1,31 @@
 # Progress
 
+## Done: M5, listening rooms
+
+Built on branch `m5-rooms`.
+
+- "Listen together" on every shared piece opens a room. Friends come in with the link, with or without an account
+- Everyone hears the same moment. The host plays, pauses, moves and changes the piece, and can give control away
+- People are small lights around the piece, and a list beside it. Anyone can send a pulse
+- When the host leaves, control passes to whoever has been there longest
+- A lost connection comes back by itself while the music goes on
+- Private pieces cannot enter a room, and leave it at once when they are hidden
+
+Done when:
+
+| Requirement | Shown by |
+|---|---|
+| Two browsers stay in time, with measured drift | `pnpm bench:rooms`: 1 to 6 ms median, 9 ms at the 95th percentile, no build-up. See `BENCHMARKS.md` |
+| Private tracks never appear in rooms | `apps/web/test/server/rooms.test.ts`, `apps/rooms/test/service.test.ts`, and `e2e/rooms.spec.ts` with a real piece in a real room |
+
+| Round | Weakest points | Change |
+|---|---|---|
+| 1 | Lights in front looked like handles on the time line, pulses like blurry coins, list cut off on phones, two people called "Guest" | Lights beside and behind only, softer glow, fading end of the list, numbers for guests |
+| 2 | Pulses too large, glow cut by the floor, outer lights off the screen on phones | Smaller, higher, closer |
+| 3 | Grains in the floor under each light | The floor mirrors only the glow |
+
+Pictures are in `docs/visual-log/m5`.
+
 ## Done: M4, the gallery
 
 Built on branch `m4-gallery`.
@@ -77,21 +103,23 @@ Critique by round. Pictures are in `docs/visual-log/m2`:
 
 Analysis, the glass ribbon and the style frame, which the owner approved. Pictures are in `docs/visual-log/m1`.
 
-## Next: M5, listening rooms
+## Next: M6, release
 
-As the brief describes. Read `DECISIONS.md` and `ARCHITECTURE.md` first. Private pieces must never appear in a room. Every new list must use `listed` or `visibleTo` in `server/sculptures.ts`, and needs a case in `test/server/access.test.ts`.
+As the brief describes: exports, the rest of the admin page, performance, accessibility, `STUDY_GUIDE.md`, a demo recording and the checklist in its section 14. Read `DECISIONS.md` and `ARCHITECTURE.md` first. Every new list must use `listed` or `visibleTo` in `server/sculptures.ts`, and needs a case in `test/server/access.test.ts`. Whatever hides a piece must also call `withdrawFromRooms`.
 
 To work with a full gallery, fill an empty folder with `pnpm --filter @resonance/web fill:gallery` and start the app with the same `DATA_DIR`.
 
 ## Known problems
 
+- Rooms were tried with two browsers on one computer only: no two devices, no internet between them, no Bluetooth speakers. The room service has never run on Cloudflare itself
+- A host cannot send anyone out of a room
 - CI has never run, and the site has never been deployed
 - Phones, Safari, Firefox and graphics cards of their own are untested
 - Accuracy on real recordings is unknown
 - Section joins are sometimes wrong. Cathedral Tide and Night Ferry get more sections than were composed, Basalt fewer
 - On a phone, the four pieces on `/families` are small
 - R2, Resend and a hosted Postgres have never been tried. Only their local versions have
-- The migration of M4 and its race conditions have only run on the local database, not on a real Postgres. CI does that on its first run
+- The migrations of M4 and M5 and the race conditions have only run on the local database, not on a real Postgres. CI does that on its first run
 - The gallery on High was not measured
 - Pictures of uploaded pieces are drawn on the first request, about one second each
 - A collection has no order of its own, and a comment cannot be edited
