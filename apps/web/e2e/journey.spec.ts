@@ -41,6 +41,11 @@ test('a visitor signs up, uploads a track, sees it grow, names it and shares it'
   const id = page.url().split('/').at(-1)!;
   const stranger = await visitor(browser);
   expect((await stranger.goto(`/s/${id}`))!.status()).toBe(404);
+  // A private piece stays private for its owner's own embed too.
+  expect((await stranger.goto(`/embed/${id}`))!.status()).toBe(404);
+  const inside = await page.context().newPage();
+  expect((await inside.goto(`/embed/${id}`))!.status()).toBe(404);
+  await inside.close();
   // New accounts share with a link first.
   await page.getByRole('button', { name: 'Share with a link' }).click();
   await expect(page.getByRole('link', { name: `/s/${id}` })).toBeVisible();
@@ -56,7 +61,7 @@ test('a visitor signs up, uploads a track, sees it grow, names it and shares it'
   await expect(stranger.getByText('First light')).toHaveCount(0);
 
   await page.getByRole('radio', { name: /^Public/ }).check();
-  await expect(page.getByRole('status').filter({ hasText: 'Listed' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Anyone can find it' })).toBeVisible();
   await stranger.reload();
   await expect(stranger.getByRole('link', { name: /First light/ })).toBeVisible();
   await expectAccessible(stranger);

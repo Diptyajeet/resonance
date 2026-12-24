@@ -10,7 +10,7 @@ test.use({
 });
 
 test('a recording becomes a sculpture', async ({ page }) => {
-  await signUp(page, 'Dora');
+  await signUp(page, 'Finn');
   await page.getByRole('button', { name: 'Record' }).click();
   await page.getByRole('button', { name: 'Stop at 0:05' }).click();
   await expect(page.getByText('Recording.wav')).toBeVisible();

@@ -11,7 +11,14 @@ test('lists all 24 works and opens one', async ({ page }) => {
   await expect(page).toHaveURL('/works/quarry');
 });
 
-for (const path of ['/works', '/works/quarry', '/families']) {
+for (const path of [
+  '/works',
+  '/works/quarry',
+  '/families',
+  '/gallery',
+  '/u/house',
+  '/embed/quarry',
+]) {
   test(`${path} fits a 320 pixel wide screen`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto(`${path}?tier=still`);
