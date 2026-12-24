@@ -4,7 +4,9 @@
 
 | Threat | Protection | Where |
 |---|---|---|
-| Someone opens a private piece | One rule for every page, route and list. Private and missing look the same | `server/sculptures.ts` |
+| Someone opens a private piece | One rule for every page, route and list, also for search, similar pieces, the gallery, collections and news. Private and missing look the same | `server/sculptures.ts` |
+| Another website shows a page in a hidden frame | Only `/embed` may be framed. It has no account and nothing to press but play and a link | `proxy.ts` |
+| Hurtful comments | The writer and the owner of the piece can delete them, anyone can report them, an admin can remove them | `server/social.ts`, `server/moderation.ts` |
 | A route forgets its check | Routes are made with `route()`, which does not compile without saying who may call it | `server/http.ts` |
 | Another site acts for a signed-in visitor | Changes must come from our own origin, and the session cookie is `SameSite=Lax` | `server/http.ts`, Better Auth |
 | Injected scripts | Only scripts with this response's nonce run | `proxy.ts` |

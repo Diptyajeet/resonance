@@ -17,6 +17,17 @@ Interpolated values are clamped. With anti-aliasing, thickness can fall below ze
 - **Wall:** one soft pool of light that fades out before the floor
 - **Floor:** the scene is drawn again from below, then blurred with a spiral of samples that is turned differently at each pixel
 
+## Gallery (`apps/web/lib/gallery`)
+
+- **Far pieces:** the simplest version of each form, joined into one mesh for each square of the floor. One shader imitates all four materials under one lamp
+- **Reflections:** the same mesh, mirrored under the floor and fading with height
+- **Pools of light:** added to the black floor, without lamps
+- **Close pieces:** the full form in its real material, 8, 6 or 3 of them for High, Medium and Low. They take over pixel by pixel, so nothing pops or needs sorting
+- **Focus:** bending glass, for this piece only
+- **In front:** pieces between the visitor and what they look at dissolve
+
+All close materials are drawn once, too small to see, before the gallery appears. Otherwise the first piece of each kind stopped the picture for up to 0.6 s.
+
 ## After drawing
 
 Soft bloom, tone mapping, then FXAA.

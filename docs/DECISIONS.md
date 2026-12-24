@@ -34,6 +34,19 @@
 | Recordings are turned into WAV in the browser | Browser recordings have no length and cannot be moved through | Uploading them as they are |
 | Pages are made for each request | A strict Content Security Policy needs a fresh nonce every time | Pages built ahead of time |
 | Visitors' addresses are kept only as keyed hashes | Limits and play counts need to tell visitors apart, not know who they are | Plain addresses |
-| Similar pieces wait for M4 | Nothing uses pgvector before the gallery | Adding it now |
 | better-auth, drizzle-orm, drizzle-kit, pglite | Named in the brief | None |
 | pg, aws4fetch, zod | Postgres driver, signed links for R2 in 6 kB, checks on input | The AWS SDK, many times larger |
+| The 24 seed works are rows in the database, owned by a house account | Search, likes, comments and the gallery then treat them like any other piece | A second path for files |
+| Similarity compares every fingerprint, without an index | Exact, and simple. An index is only needed for many more pieces | HNSW |
+| Own floor plan: a sunflower pattern with swaps between neighbours | Deterministic, leaves room around every piece, and needs no Python job | UMAP or t-SNE, which move everything when one piece arrives |
+| A piece never stands more than 2 units from its first place | Small daily moves would add up otherwise. People find things where they left them | Limiting each move only |
+| Distant pieces are real, very simple versions of their own form, about 1 kB each | Hundreds of pieces stay clearly different. Each square of the floor is one draw call | Instances of a few shared shapes, or pictures |
+| Light and reflections of distant pieces are worked out in the shader | Thirty lamps and a second drawing of the room are too slow. A mirrored copy under the floor costs one draw call for each square | Real lamps and the reflector |
+| The gallery camera keeps its heading | Dragging then always means the same, and nobody gets lost | A free camera |
+| Close pieces share one set of materials, drawn once before the gallery opens | Preparing a new material stopped the picture for up to 0.6 s | A material for each piece |
+| Pictures of uploaded pieces are drawn on the server, in software, when first asked for | Browsers without 3D and shared links need them, and a server has no graphics card. About 1 s each, then kept | A headless browser |
+| News is sent as a count over server-sent events, only while the tab is seen | One small query every few seconds, and no message service | WebSockets |
+| An embed is always seen as by a stranger, also by its owner | It can never show something private on another website | Using the session |
+| `@electric-sql/pglite-pgvector` | pgvector for the local database | Comparing in JavaScript |
+| sharp | Turns drawn pictures into WebP. Next.js uses it too | Pure JavaScript encoders |
+| tsx (development only) | Runs the script that fills a test gallery with the server's own code | A second copy of that code |

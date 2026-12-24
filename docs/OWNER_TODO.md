@@ -15,7 +15,7 @@ $env:ADMIN_EMAILS = "you@example.com"; pnpm dev
 None of this has been tried. Each account is yours to make. Check the current prices first: the audio worker has to run all the time, which free plans often do not allow.
 
 1. **GitHub:** create a repository and push. The workflow in `.github/workflows/ci.yml` then runs for the first time, so check that run.
-2. **Postgres**, for example Neon: create a database and copy its address to `DATABASE_URL`. Then create the tables with `pnpm --filter @resonance/web db:migrate`, with `DATABASE_URL` set.
+2. **Postgres**, for example Neon: create a database and copy its address to `DATABASE_URL`. Then create the tables with `pnpm --filter @resonance/web db:migrate`, with `DATABASE_URL` set. This also switches on the `vector` extension, which the host has to offer. Neon does.
 3. **Cloudflare R2:** create a private bucket and an access key for that bucket only. Fill in the four `R2_` variables. Browsers send files straight to it, so give the bucket this CORS rule, with your own address:
 
    ```json
@@ -32,7 +32,7 @@ None of this has been tried. Each account is yours to make. Check the current pr
 
    Add a lifecycle rule that ends unfinished uploads after two days.
 4. **Resend:** confirm your domain, then set `RESEND_API_KEY` and `MAIL_FROM`.
-5. **Web app**, for example Vercel: import the repository, set the root directory to `apps/web` and allow files outside it. Set every variable under "Web app, online" in `.env.example`, and `ADMIN_EMAILS`.
+5. **Web app**, for example Vercel: import the repository, set the root directory to `apps/web` and allow files outside it. Set every variable under "Web app, online" in `.env.example`, and `ADMIN_EMAILS`. `vercel.json` tidies the gallery every night. Vercel sends `CRON_SECRET` with that request, and without it the request is refused.
 6. **Audio worker**, on any host that runs a Python process all the time with 1 GB of memory: start `uv run uvicorn resonance_audio.api:app` in `services/audio`, with `WEB_URL` and `WORKER_TOKEN`. It only calls out, so it needs no public address.
 7. **Check:** upload a track, publish it, open it in a private window, and press play. `main` should have `data-meter="shared"`.
 

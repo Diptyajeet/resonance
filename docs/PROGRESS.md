@@ -1,5 +1,33 @@
 # Progress
 
+## Done: M4, the gallery
+
+Built on branch `m4-gallery`.
+
+- `/gallery`: all public pieces on one dark floor, related music close together, reached by mouse, touch or keyboard
+- `/works`: the same pieces as a list with search, family, order and pages. The gallery shows it when 3D is off
+- Similar pieces, with the traits they share
+- Likes, follows, collections, comments pinned to a moment, and live news
+- `/u/[id]`, `/c/[id]`, `/news`, and one shared page for every piece
+- `/embed/[id]`: a player for other websites
+- Pictures of uploaded pieces, so they too can be seen without 3D
+
+Done when:
+
+| Requirement | Shown by |
+|---|---|
+| 1,000 generated sculptures explored within the frame rate target | `pnpm bench:gallery`: 60 frames a second on Medium, 87 draw calls at most. A few single frames are missed. See `BENCHMARKS.md`, also for one slow run |
+| Private tracks never appear in search, similarity or embeds | `test/server/access.test.ts`, `gallery.test.ts` and `social.test.ts`, and `e2e/journey.spec.ts` for embeds |
+
+| Round | Weakest points | Change |
+|---|---|---|
+| 1 and 2 | Floor plan too loose, camera too high, pools of light too hard | Closer together, lower view, softer pools |
+| 3 | Labels over the page text, a dark piece in front of the one in focus | Labels keep away from the text, pieces in front are not lit |
+| 4 | Dark pieces in front still covered the floor, labels cut at the edges, a frame around the embedded picture | They dissolve, labels stay inside, the picture fades out |
+| 5 | A ring close by showed its simple outline | More pieces in full form: 6 on Medium instead of 4 |
+
+Pictures are in `docs/visual-log/m4`.
+
 ## Done: M3, the backend
 
 Built on branch `m3-backend`.
@@ -49,9 +77,11 @@ Critique by round. Pictures are in `docs/visual-log/m2`:
 
 Analysis, the glass ribbon and the style frame, which the owner approved. Pictures are in `docs/visual-log/m1`.
 
-## Next: M4, the gallery
+## Next: M5, listening rooms
 
-As the brief describes: search, similar pieces, embeds. Read `DECISIONS.md` and `ARCHITECTURE.md` first. Every new list must use `listPublic` or its rule `standing` in `server/sculptures.ts`, and needs a case in `test/server/access.test.ts`.
+As the brief describes. Read `DECISIONS.md` and `ARCHITECTURE.md` first. Private pieces must never appear in a room. Every new list must use `listed` or `visibleTo` in `server/sculptures.ts`, and needs a case in `test/server/access.test.ts`.
+
+To work with a full gallery, fill an empty folder with `pnpm --filter @resonance/web fill:gallery` and start the app with the same `DATA_DIR`.
 
 ## Known problems
 
@@ -61,7 +91,10 @@ As the brief describes: search, similar pieces, embeds. Read `DECISIONS.md` and 
 - Section joins are sometimes wrong. Cathedral Tide and Night Ferry get more sections than were composed, Basalt fewer
 - On a phone, the four pieces on `/families` are small
 - R2, Resend and a hosted Postgres have never been tried. Only their local versions have
-- Uploaded pieces have no still picture for browsers without 3D
+- The migration of M4 and its race conditions have only run on the local database, not on a real Postgres. CI does that on its first run
+- The gallery on High was not measured
+- Pictures of uploaded pieces are drawn on the first request, about one second each
+- A collection has no order of its own, and a comment cannot be edited
 - The first start after installing can take most of a minute before the worker accepts tracks, because Python loads its libraries
 - `/admin` does not show storage use yet. That is part of M6
 - `STUDY_GUIDE.md` is not written yet

@@ -13,7 +13,7 @@ seed track -> audio service -> analysis (JSON) -> form (worker) -> sculpture
 | `packages/form` | Turns an analysis into meshes. No browser or graphics code |
 | `apps/web` | Next.js site: pages, player, 3D view |
 
-The seed works are files in `apps/web/public/tracks`. Visitors' pieces live in the database and in storage.
+The sound and analyses of the seed works are files in `apps/web/public/tracks`. `server/seed.ts` adds a row for each to the database. Visitors' pieces live in the database and in storage.
 
 ## From a file to a sculpture
 
@@ -40,6 +40,9 @@ The worker never touches the database. Everything on the server is in `apps/web/
 | `uploads.ts` | Limits, parts, and checks on arrival |
 | `storage.ts`, `mail.ts`, `db.ts` | A local and an online version of each service. `DATABASE_URL` decides which |
 | `moderation.ts`, `account.ts` | Takedowns and strikes, export and deletion |
+| `social.ts`, `notifications.ts` | Likes, follows, comments, collections, news |
+| `gallery.ts`, `layout.ts` | Where pieces stand |
+| `looks.ts`, `still.ts` | Simple forms and pictures of pieces |
 
 ## The queue
 
@@ -52,6 +55,20 @@ A job is `queued`, `running`, `done`, `failed` (the file cannot be used) or `dea
 - **Turns:** the person who has waited longest since their last job goes first
 
 The local database allows one connection, so only the web app may open it.
+
+## The gallery
+
+1. When an analysis arrives, its 40 numbers that describe the sound are saved as a `vector`. **Similar pieces** are the closest by cosine distance. `lib/alike.ts` names the two traits they share most
+2. When a piece becomes public, `settle` gives it the free place nearest to its relatives. Nobody else moves
+3. Once a day, `tidy` improves the whole plan. `vercel.json` starts it online, `instrumentation.ts` locally. No piece ever stands more than 2 units from its first place
+4. The floor is divided into squares. The browser asks for `/api/gallery/<x>.<y>` as the visitor comes near, and gets places, titles and simple forms of about 1 kB each
+5. `lib/gallery/world.ts` turns each square into one mesh. The closest pieces are swapped for their full forms, and only the one in focus gets glass that bends light
+
+A piece that stops being public loses its place at once. `/works` is the same collection as a searchable list.
+
+## An embed
+
+`/embed/[id]` is the only page that other websites may show in a frame. It never looks at the session, so it shows only what a stranger may see. It loads a picture first, and 3D and sound when someone presses play.
 
 ## One clock
 
