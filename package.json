@@ -23,6 +23,7 @@
     "bench:frames": "node scripts/bench-frames.mjs",
     "bench:gallery": "node scripts/bench-gallery.mjs",
     "bench:load": "node scripts/bench-load.mjs",
+    "bench:pages": "node scripts/bench-pages.mjs",
     "bench:rooms": "node scripts/bench-rooms.mjs",
     "bench:sync": "node scripts/bench-sync.mjs",
     "stills": "node scripts/stills.mjs"
