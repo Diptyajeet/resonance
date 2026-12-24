@@ -59,7 +59,7 @@ test('Read the form explains each part and jumps to it from the keyboard', async
   await page.goto(`/works/paper-lanterns${LOW}`);
   await live(page);
   await page.getByRole('button', { name: 'Read the form' }).press('Enter');
-  const items = page.getByRole('list').getByRole('button');
+  const items = page.getByRole('region', { name: 'What each part means' }).getByRole('button');
   await expect(items).toHaveCount(5);
   await expectAccessible(page);
   await items.first().press('Enter');
@@ -86,7 +86,9 @@ test('without any 3D, the picture, the facts and the music remain', async ({ pag
   await page.getByRole('button', { name: 'Play Tin Weather' }).click();
   await expect.poll(() => position(page)).toBeGreaterThan(0.5);
   await page.getByRole('button', { name: 'Read the form' }).click();
-  await expect(page.getByRole('list').getByRole('button')).toHaveCount(5);
+  await expect(
+    page.getByRole('region', { name: 'What each part means' }).getByRole('button'),
+  ).toHaveCount(5);
   await expectAccessible(page);
 });
 
@@ -103,5 +105,5 @@ test('a track that cannot load says so', async ({ page }) => {
   await page.route('**/tracks/tin-weather.mp3', (route) => route.abort());
   await page.goto(`/works/tin-weather?tier=still`);
   await page.getByRole('button', { name: 'Play Tin Weather' }).click();
-  await expect(page.getByRole('status')).toContainText('could not be played');
+  await expect(page.getByRole('main').getByRole('status')).toContainText('could not be played');
 });

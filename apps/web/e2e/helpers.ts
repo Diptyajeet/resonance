@@ -16,6 +16,8 @@ export function watchErrors(page: Page): string[] {
 }
 
 export async function expectAccessible(page: Page): Promise<void> {
+  // Half-faded text is not what anybody reads.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

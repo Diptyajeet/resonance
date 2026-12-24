@@ -3,6 +3,7 @@ import { E2E_DATA } from './e2e/data';
 
 export default defineConfig({
   testDir: 'e2e',
+  snapshotPathTemplate: '{testDir}/looks/{arg}{ext}',
   // One 3D page at a time: small graphics cards cannot share.
   workers: 1,
   timeout: 60_000,
