@@ -57,6 +57,28 @@ Soft bloom, tone mapping, then FXAA.
 
 The fifth choice, "Still picture", never starts 3D.
 
+## What each effect costs
+
+Counted in extra drawings and passes, from the code and from three's source. Times for single effects were not measured.
+
+| Effect | Cost | Lower tiers |
+|---|---|---|
+| Glass that bends light | A copy of the finished picture in several sizes, and two layers of the piece | The same on all tiers, for one piece only |
+| Mirror floor | The scene once more at 60% or 35% of the size, then 24 or 14 samples for each pixel of the floor | None on Low |
+| Bloom | Twelve passes: one finds the bright parts, two blur each of five shrinking sizes, one joins them | None on Low |
+| FXAA | One pass over the picture | Low lets the browser smooth edges |
+| Light cards | One drawing at the start, then a lookup | The same |
+| Live swelling and travelling light | A few operations for each point. Nothing is sent to the graphics card but a few numbers | The same |
+| Veins in stone | Noise in six layers for each pixel | The same |
+
+Frame rates by tier are in [BENCHMARKS.md](BENCHMARKS.md).
+
+## When nothing is drawn
+
+- Nothing moves: the view asks for no frames
+- The sculpture is scrolled out of sight, or the tab is hidden: drawing stops and the music goes on. On return the picture is right at once, because it reads the audio clock
+- Leaving a page destroys the graphics device with everything on it
+
 **Automatic choice:** small touch screens start at Low, everything else at Medium. With WebGPU, one timed frame decides if High is possible. If more than 40% of 90 frames take longer than 24 ms, the view steps down. It never steps up while running, because browsers hide spare time behind the screen's refresh rate.
 
 `?tier=low` and `?renderer=webgl` select these by hand.

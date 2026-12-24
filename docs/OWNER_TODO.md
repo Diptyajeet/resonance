@@ -56,6 +56,12 @@ None of this has been tried. Each account is yours to make. Check the current pr
 - Read `/takedown` and decide whether it fits the law where you live. It was not written by a lawyer
 - Someone has to read `/admin` regularly
 
+## Things only you can decide or give
+
+- A licence for the code. Without one, nobody else may use it
+- The live link, for the first lines of `README.md`
+- A contact address for takedowns, if the law where you live asks for one
+
 ## If you can
 
-Try the site on a phone and on a computer with its own graphics card. Neither has been tested. For listening rooms, two real devices side by side are the best test: the measurements used two browsers on one computer.
+Try the site on a phone, in Safari and Firefox, and on a computer with its own graphics card. None has been tested. Save a video in Safari: it is the only browser that would record MP4. For listening rooms, two real devices side by side are the best test: the measurements used two browsers on one computer.

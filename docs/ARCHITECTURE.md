@@ -26,10 +26,18 @@ browser --parts--> storage <----------- file ----------- worker (Python)
                        Postgres
 ```
 
-1. The browser asks to upload. It gets one signed link for each 5 MB and sends the parts straight to storage
-2. When all have arrived, the web app checks size and type from the bytes and puts a job in the queue
-3. A worker claims the job, reports progress a few times in each lease, and returns the analysis
-4. The owner's browser follows along through server-sent events, then shows the form growing in three stages (`lib/growth.ts`)
+This is one action followed through every layer: someone presses "Grow a sculpture".
+
+1. **Form.** `components/create-form.tsx` sends name and size to `/api/uploads`, after the visitor confirmed the rights
+2. **Gate.** `server/http.ts` checks who is asking, from which site, how often and with what. `server/uploads.ts` checks the account's limits and makes a random storage name
+3. **Storage.** `lib/upload.ts` gets one signed link for each 5 MB and sends the parts straight to storage. After a lost connection it goes on with the missing ones
+4. **Arrival.** `finishUpload` joins the parts and reads size and type from the bytes. In one transaction it saves the piece, private, and a job
+5. **Queue.** A worker asks `/api/worker/claim`. `server/jobs.ts` gives it one job that nobody else can get, for 30 seconds at a time
+6. **Measuring.** `worker.py` fetches the file. If this person has uploaded it before, the old result is used. Otherwise `analyse.py` measures rhythm, harmony, timbre and sections, and reports progress
+7. **News.** The owner's browser hears each step through server-sent events (`/api/sculptures/[id]/progress`)
+8. **Result.** `finish` accepts it only from the attempt that holds the job, then chooses a family and stores the fingerprint
+9. **Form.** `lib/load-form.ts` starts a Web Worker, which loads the analysis and builds the mesh with `packages/form`
+10. **Picture.** `components/scene.tsx` puts it on the graphics card. It grows in three stages from what each step of the analysis found (`lib/growth.ts`)
 
 The worker never touches the database. Everything on the server is in `apps/web/server`:
 
@@ -112,6 +120,10 @@ Readings carry the audio clock's time. The frame loop picks the newest one that 
 2. The values go into a few numbers shared by all materials of the piece (`lib/live.ts`). No React state changes
 3. The view asks for another frame only while something moves
 
+## Saving a form
+
+`lib/export` makes all files in the browser. `darkroom.ts` builds the room once more, out of sight and on High, and `picture.ts` and `film.ts` take it from there. `model.ts` writes the mesh with its colours and, for each point, its moment in the track. Only the maker sees the buttons, and everyone on the works that come with the site. There is no way to save the sound.
+
 ## When something fails
 
 | Problem | Result |
@@ -122,5 +134,6 @@ Readings carry the audio clock's time. The frame loop picks the newest one that 
 | Frames too slow | One tier down |
 | Connection to a room lost | The music goes on by the last known state while the browser tries again, less and less often |
 | The browser refuses the sound | A button to turn it on. The others are not disturbed |
+| No connection | A page of our own says so and offers to try again. `public/sw.js` keeps it ready and stores nothing else |
 | Room service missing | No "Listen together" button. Everything else works |
 | No sound meter | Music and planned movement go on without live swelling |

@@ -60,3 +60,12 @@
 | A host who disappears keeps control for 8 seconds | A reload should not cost it. "Leave" passes it on at once | Passing it on at once, always |
 | Room and piece are saved in one small table | When a piece is hidden, the site knows which rooms to tell | Asking every room |
 | wrangler, `@cloudflare/workers-types` (development only) | Run and check the room service locally with Cloudflare's own runtime. Needs Node 22.19 | Cloudflare's Vitest plugin, which does not support Vitest 5 yet |
+| Exports are drawn again in a second, hidden view | Any size, always on High, and the page itself does not flicker | Reading the visible canvas |
+| Only the maker can export a piece, and everyone the site's own works | It is their work. A share link is an invitation to look, not to take | Export for everyone |
+| Videos are WebM, and MP4 only where there is nothing else | Edge on Windows says it can record MP4, then the whole tab crashes, also with a plain 2D canvas | MP4 first |
+| The exported 3D file uses standard glTF materials | Other programs do not know our shaders. The colours come along, veins and brushing do not | Baking textures |
+| A small service worker that only knows one page | The brief asks for a designed offline state. Everything else always comes from the network, so nothing can be out of date | Caching the whole site |
+| No Motion library | CSS transitions and React's `<ViewTransition>` cover every movement in the interface, and 3D movement follows the audio clock | Motion, as in the brief |
+| No KTX2 or Meshopt | There are no texture or model files. Everything is made in code | Compressing nothing |
+| One set of reference pictures for the look tests | On Low with WebGL, a real graphics card and software drawing agree within 1% of the pixels | A set for each system |
+| `three`'s own GLTFExporter | Already installed | Writing the format by hand |

@@ -19,6 +19,7 @@
 | Too large or endless input | 40 MB for a file, 2 MB for a request, 10 minutes of sound. Every body is checked with Zod | `server/uploads.ts`, `server/analysis.ts` |
 | A false or late result from a worker | Secret token, checked shape, and only the attempt that holds the job may finish it | `api/worker`, `server/jobs.ts` |
 | Copied music | Confirmation before each upload, reports, takedowns, and a closed account after three | `server/moderation.ts` |
+| Music taken from the site | No download button, and exports are silent. A visitor who can hear a track can still record it | `lib/export` |
 | Leaked secrets | `.env*` and `.data` are ignored by Git. Locally, secrets are made on the first start | `server/env.ts` |
 
 Deleting an account removes its files, pieces, analyses and jobs. A failed file deletion stops the process, so nothing is left behind unseen.
