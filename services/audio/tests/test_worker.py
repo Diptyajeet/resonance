@@ -50,6 +50,10 @@ class WebApp:
     def work(self) -> None:
         worker.work(worker.Client(self.url, "token"), {**JOB, "file": f"{self.url}/file"})
 
+    def result(self) -> dict:
+        """The last report that is not a beat. One beat can still be on its way at the end."""
+        return next(report for report in reversed(self.reports) if report["kind"] != "beat")
+
     def kinds(self) -> list[str]:
         return [report["kind"] for report in self.reports]
 
@@ -63,7 +67,7 @@ def web():
 
 def test_measures_a_track_and_reports_what_it_finds(web):
     web.work()
-    last = web.reports[-1]
+    last = web.result()
     assert last["kind"] == "finish"
     analysis = Analysis.model_validate(last["analysis"])
     assert analysis.source.sha256 == sha256(TRACK)
@@ -83,8 +87,8 @@ def test_skips_a_file_that_was_measured_before(web):
 def test_a_bad_file_is_the_files_fault(web):
     web.file = b"this is not music"
     web.work()
-    assert web.reports[-1]["fault"] == "file"
-    assert "could not be read" in web.reports[-1]["error"]
+    assert web.result()["fault"] == "file"
+    assert "could not be read" in web.result()["error"]
 
 
 def test_a_fault_of_ours_can_be_tried_again(web, monkeypatch):
@@ -93,7 +97,7 @@ def test_a_fault_of_ours_can_be_tried_again(web, monkeypatch):
 
     monkeypatch.setattr(worker, "analyse_file", broken)
     web.work()
-    assert web.reports[-1]["fault"] == "service"
+    assert web.result()["fault"] == "service"
 
 
 def test_stops_without_a_result_when_another_worker_has_the_job(web):
