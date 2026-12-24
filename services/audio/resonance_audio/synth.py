@@ -241,6 +241,83 @@ def play_bells(mix, score, section, at, bar):
         mix.add(tone, at + beat * score.beat, 0.17 * section.gain, 0.5 - beat / 3)
 
 
+def play_arp(mix, score, section, at, bar):
+    root = _chord(section, bar)
+    for step in range(16):
+        interval = (0, 2, 4, 7, 9, 7, 4, 2)[step % 8]
+        tone = pluck(score.degree(root + interval, 5), 0.35)
+        gain = 0.19 if step % 4 == 0 else 0.12
+        mix.add(tone, at + step * score.beat / 4, gain * section.gain, 0.6 * (-1) ** (step // 2))
+
+
+def play_marimba(mix, score, section, at, bar):
+    root = _chord(section, bar)
+    for step in range(12):
+        interval = (0, 4, 7, 4, 2, 7)[step % 6]
+        tone = bell(score.degree(root + interval, 3), 0.6)
+        gain = 0.3 if step % 3 == 0 else 0.17
+        mix.add(tone, at + step * score.beat / 3, gain * section.gain, 0.4 - (step % 3) * 0.4)
+
+
+def play_organ(mix, score, section, at, bar):
+    root = _chord(section, bar)
+    for i, step in enumerate((0, 4, 7, 9)):
+        tone = pad(score.degree(root + step, 3), score.beat * 4.1, 1.15)
+        mix.add(tone, at, 0.11 * section.gain, (i - 1.5) * 0.3)
+
+
+def play_drone(mix, score, section, at, bar):
+    for step, octave in ((0, 2), (4, 2), (0, 3)):
+        tone = pad(score.degree(step, octave), score.beat * 4.6, 0.5)
+        mix.add(tone, at, 0.17 * section.gain, 0.3 * (octave - 2.5))
+
+
+def play_stabs(mix, score, section, at, bar):
+    root = _chord(section, bar)
+    for beat in (0.5, 1.5, 2.75, 3.5):
+        for step in (0, 2, 4):
+            tone = lead(score.degree(root + step, 4), score.beat * 0.22)
+            mix.add(tone, at + beat * score.beat, 0.1 * section.gain, 0.25)
+
+
+def play_toms(mix, score, section, at, bar):
+    for beat, tune in ((0, 1.0), (0.75, 1.5), (1.5, 1.25), (2, 1.0), (2.75, 1.5), (3.25, 1.75)):
+        t = _time(0.4)
+        tone = np.sin(2 * np.pi * (72 * tune * t + 0.5 * (1 - np.exp(-t / 0.03))))
+        mix.add(tone * np.exp(-t / 0.13), at + beat * score.beat, 0.6 * section.gain, tune - 1.35)
+
+
+def play_swing(mix, score, section, at, bar):
+    for beat, gain in ((0, 0.13), (1, 0.18), (1.67, 0.1), (2, 0.13), (3, 0.18), (3.67, 0.1)):
+        hit = noise_hit(mix.rng, 0.05, 6000)
+        mix.add(hit, at + beat * score.beat, gain * section.gain, 0.4)
+
+
+def play_walking_bass(mix, score, section, at, bar):
+    root = _chord(section, bar)
+    for beat, step in enumerate((0, 2, 4, 5)):
+        tone = bass(score.degree(root + step, 2), score.beat * 0.9)
+        mix.add(tone, at + beat * score.beat, 0.4 * section.gain)
+
+
+def play_hiss(mix, score, section, at, bar):
+    seconds = score.beat * 4
+    t = _time(seconds)
+    sos = butter(2, [1200, 6500], "bandpass", fs=RATE, output="sos")
+    swell = 0.55 + 0.45 * np.sin(np.pi * t / seconds)
+    noise = sosfilt(sos, mix.rng.standard_normal(len(t))) * swell
+    mix.add(noise * _envelope(t, 0.3, 0.3), at, 0.11 * section.gain, 0.2 * (-1) ** bar)
+
+
+def play_song(mix, score, section, at, bar):
+    """A slow tune over two bars, for tracks led by a melody."""
+    root = _chord(section, bar)
+    phrase = ((0, 2, 7), (2, 1, 8), (3, 1, 6)) if bar % 2 == 0 else ((0, 3, 4), (3, 1, 5))
+    for beat, length, step in phrase:
+        tone = lead(score.degree(root + step, 4), score.beat * length * 0.97)
+        mix.add(tone, at + beat * score.beat, 0.15 * section.gain, 0.1)
+
+
 PLAYERS = {
     "four_floor": play_four_floor,
     "heartbeat": play_heartbeat,
@@ -254,6 +331,16 @@ PLAYERS = {
     "lead": play_lead,
     "plucks": play_plucks,
     "bells": play_bells,
+    "arp": play_arp,
+    "marimba": play_marimba,
+    "organ": play_organ,
+    "drone": play_drone,
+    "stabs": play_stabs,
+    "toms": play_toms,
+    "swing": play_swing,
+    "walking_bass": play_walking_bass,
+    "hiss": play_hiss,
+    "song": play_song,
 }
 
 
@@ -282,69 +369,3 @@ def write_wav(path: Path, audio: np.ndarray, rate: int = RATE) -> None:
         file.setsampwidth(2)
         file.setframerate(rate)
         file.writeframes(data.tobytes())
-
-
-# --- The seed tracks -------------------------------------------------------
-
-UNDERTOW = Score(
-    slug="undertow",
-    title="Undertow",
-    bpm=124,
-    tonic=9,
-    mode="minor",
-    seed=1,
-    sections=(
-        Section("intro", 4, ("pad", "hats"), (0, 5), 0.55),
-        Section("verse", 8, ("four_floor", "bass_pulse", "hats"), (0, 0, 5, 6), 0.8),
-        Section(
-            "chorus",
-            8,
-            ("four_floor", "backbeat", "bass_pulse", "hats", "wide_pad", "lead"),
-            (0, 5, 2, 6),
-            1.15,
-        ),
-        Section("verse", 8, ("four_floor", "bass_pulse", "hats"), (0, 0, 5, 6), 0.8),
-        Section(
-            "chorus",
-            8,
-            ("four_floor", "backbeat", "bass_pulse", "hats", "wide_pad", "lead"),
-            (0, 5, 2, 6),
-            1.15,
-        ),
-        Section("outro", 4, ("pad",), (0, 5), 0.5),
-    ),
-)
-
-SLOW_GLASS = Score(
-    slug="slow-glass",
-    title="Slow Glass",
-    bpm=66,
-    tonic=3,
-    mode="major",
-    seed=2,
-    sections=(
-        Section("still", 4, ("pad",), (0, 3), 0.6),
-        Section("bells", 4, ("pad", "bells"), (0, 3, 5, 4), 0.8),
-        Section("swell", 4, ("pad", "wide_pad", "bells", "bass_long"), (3, 4, 0, 5), 1.1),
-        Section("bells", 4, ("pad", "bells"), (0, 3, 5, 4), 0.8),
-        Section("still", 4, ("pad",), (0, 3), 0.6),
-    ),
-)
-
-TIN_WEATHER = Score(
-    slug="tin-weather",
-    title="Tin Weather",
-    bpm=92,
-    tonic=2,
-    mode="major",
-    seed=3,
-    sections=(
-        Section("walk", 4, ("plucks", "shaker"), (0, 4), 0.8),
-        Section("rain", 6, ("plucks", "shaker", "heartbeat", "backbeat"), (0, 4, 5, 3), 1.0),
-        Section("clear", 4, ("bass_long", "pad"), (3, 0), 0.7),
-        Section("rain", 6, ("plucks", "shaker", "heartbeat", "backbeat"), (0, 4, 5, 3), 1.0),
-        Section("walk", 4, ("plucks", "shaker"), (0, 4), 0.8),
-    ),
-)
-
-SCORES = (UNDERTOW, SLOW_GLASS, TIN_WEATHER)

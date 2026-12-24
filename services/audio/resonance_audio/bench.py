@@ -11,7 +11,8 @@ import psutil
 
 from .analyse import analyse_samples
 from .decode import MAX_SECONDS, RATE
-from .synth import SCORES, render
+from .synth import render
+from .tracks import SCORES
 
 
 def main() -> None:

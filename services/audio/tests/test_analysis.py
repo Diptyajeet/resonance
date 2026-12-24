@@ -1,17 +1,24 @@
 from __future__ import annotations
 
-import av
+import json
+
 import numpy as np
 import pytest
 import soundfile
 from fastapi.testclient import TestClient
 
+from resonance_audio import ANALYSIS_VERSION
 from resonance_audio.analyse import analyse_file, analyse_samples
 from resonance_audio.api import app
 from resonance_audio.decode import RATE, TrackError, decode
-from resonance_audio.synth import SCORES, Score, Section, render, write_wav
+from resonance_audio.encode import encode
+from resonance_audio.seed import FOLDER
+from resonance_audio.synth import Score, Section, render, write_wav
+from resonance_audio.tracks import SCORES as ALL
 
 DRUMS = ("four_floor", "hats")
+# Three very different tracks. `pnpm seed` checks the other 21 against their true tempo.
+SCORES = ALL[:3]
 
 
 def simple(
@@ -67,6 +74,21 @@ def test_a_key_is_never_stated_wrongly(score, seeds):
     assert key.clear or key.label == "Key unclear"
 
 
+def test_no_saved_analysis_states_a_wrong_key_or_an_unrelated_tempo():
+    for score in ALL:
+        saved = json.loads((FOLDER / f"{score.slug}.json").read_text(encoding="utf-8"))["analysis"]
+        assert saved["analysisVersion"] == ANALYSIS_VERSION
+        key, rhythm = saved["harmony"]["key"], saved["rhythm"]
+        if key["clear"]:
+            assert (key["tonic"], key["mode"]) == (score.tonic, score.mode), score.title
+        if rhythm["clear"]:
+            # Half and double speed are the same pulse, counted differently.
+            assert any(
+                rhythm["tempo"] == pytest.approx(score.bpm * factor, rel=0.01)
+                for factor in (0.5, 1, 2)
+            ), score.title
+
+
 def test_finds_sections_and_repeats(seeds):
     truth = SCORES[0].section_spans()
     structure = seeds["undertow"].structure
@@ -114,29 +136,11 @@ def test_reads_every_supported_format(suffix, codec, tmp_path):
     if codec is None:
         soundfile.write(path, np.stack([wave, wave]).T, 44100, format="OGG", subtype="VORBIS")
     else:
-        encode(path, codec, wave)
+        encode(path, codec, np.stack([wave, wave]), 44100)
     samples = decode(path)
     assert len(samples) / RATE == pytest.approx(seconds, abs=0.15)
     peak = np.argmax(np.abs(np.fft.rfft(samples))) * RATE / len(samples)
     assert peak == pytest.approx(440, abs=2)
-
-
-def encode(path, codec, wave):
-    with av.open(str(path), "w") as out:
-        stream = out.add_stream(codec, rate=44100, layout="stereo")
-        resampler = av.AudioResampler(
-            format=stream.codec_context.format,
-            layout="stereo",
-            rate=44100,
-            frame_size=stream.codec_context.frame_size or 1024,
-        )
-        frame = av.AudioFrame.from_ndarray(
-            np.stack([wave, wave]).astype(np.float32), format="fltp", layout="stereo"
-        )
-        frame.sample_rate = 44100
-        for piece in (*resampler.resample(frame), *resampler.resample(None)):
-            out.mux(stream.encode(piece))
-        out.mux(stream.encode(None))
 
 
 def test_refuses_files_that_are_not_usable_audio(tmp_path):

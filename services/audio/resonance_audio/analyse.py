@@ -174,22 +174,27 @@ def _track_beats(onset: np.ndarray, period: float) -> np.ndarray:
     return np.array(beats[::-1])
 
 
+def _echo(strength: np.ndarray) -> np.ndarray:
+    """How well a curve matches itself after each delay, up to eight seconds."""
+    centred = strength - gaussian_filter1d(strength, FPS)
+    size = min(len(centred), int(FPS * 8))
+    spectrum = np.fft.rfft(centred, 2 * len(centred))
+    match = np.fft.irfft(np.abs(spectrum) ** 2)[:size]
+    # Longer delays compare fewer frames, so undo that shrinkage.
+    return match / (match[0] + 1e-9) * len(centred) / (len(centred) - np.arange(size))
+
+
 def _rhythm(mel_db: np.ndarray) -> tuple[Rhythm, np.ndarray]:
     onset = librosa.onset.onset_strength(S=mel_db, sr=RATE, hop_length=HOP)
     onset = np.nan_to_num(onset)
     # Hats and strums often run at twice the beat. The bass band shows which hits are beats.
     bass = np.nan_to_num(librosa.onset.onset_strength(S=mel_db[:5], sr=RATE, hop_length=HOP))
     pulse = onset / (onset.std() + 1e-9) + bass / (bass.std() + 1e-9)
-    centred = pulse - gaussian_filter1d(pulse, FPS)
-    size = min(len(centred), int(FPS * 8))
-    spectrum = np.fft.rfft(centred, 2 * len(centred))
-    correlation = np.fft.irfft(np.abs(spectrum) ** 2)[:size]
-    correlation = correlation / (correlation[0] + 1e-9)
-    # Longer lags see fewer overlapping frames, so undo that shrinkage.
-    correlation *= len(centred) / (len(centred) - np.arange(size))
+    correlation, bass_correlation = _echo(pulse), _echo(bass)
+    size = len(correlation)
 
     # Tenths of a frame: a small error in one beat is four times larger after four beats.
-    lags = np.arange(FPS * 60 / 200, min(size - 1, FPS * 60 / 45), 0.1)
+    lags = np.arange(FPS * 60 / 200, min(size - 1, FPS * 60 / 50), 0.1)
     if len(lags) == 0:
         tempo, strength = 0.0, 0.0
     else:
@@ -202,6 +207,13 @@ def _rhythm(mel_db: np.ndarray) -> tuple[Rhythm, np.ndarray]:
         support = np.maximum(repeats.mean(axis=0) + repeats.min(axis=0), 0) ** 2
         prior = np.exp(-0.5 * (np.log2(60 * FPS / lags / 110) / 1.1) ** 2)
         lag = float(lags[np.argmax(support * prior)])
+        # Bars and pairs of beats repeat even better than beats do. If the halfway point is
+        # nearly as strong, it is the beat, unless the bass plays only on the slower count.
+        halfway, whole = at(np.array([lag / 2, lag]))
+        bass_halfway, bass_whole = np.interp([lag / 2, lag], np.arange(size), bass_correlation)
+        bass_objects = bass_whole > 0.15 and bass_halfway < 0.25 * bass_whole
+        if 60 * FPS / lag * 2 <= 160 and halfway > 0.78 * whole and not bass_objects:
+            lag /= 2
         # Refine over eight beats, where one frame of error matters eight times less.
         span = np.linspace(lag - 0.75, lag + 0.75, 301)
         fine = span[np.argmax(at(span * 8) + at(span * 4))] if lag * 8.1 < size else lag
@@ -226,24 +238,34 @@ def _rhythm(mel_db: np.ndarray) -> tuple[Rhythm, np.ndarray]:
 
 
 def _key(chroma: np.ndarray, bass: np.ndarray) -> Key:
-    if chroma.sum() < 1e-9:
+    """Takes the strength of the 12 notes in every frame, overall and in the bass."""
+    notes, low = chroma.mean(axis=1), bass.mean(axis=1)
+    if notes.sum() < 1e-9:
         return Key(tonic=0, mode="major", confidence=0, clear=False, label="Key unclear")
-    scores = np.array(
+    fits = np.array(
         [
-            np.corrcoef(chroma, np.roll(profile, tonic))[0, 1]
+            np.corrcoef(notes, np.roll(profile, tonic))[0, 1]
             for profile in (MAJOR, MINOR)
             for tonic in range(12)
         ]
     )
-    # A minor and C major share every note. The bass usually settles which one is home.
-    scores = np.nan_to_num(scores) + 0.3 * np.tile(bass / (bass.max() + 1e-9), 2)
+    # A minor and C major share every note, so note counts alone cannot separate them. Two more
+    # clues can: which notes the bass holds, and where the music starts and ends.
+    low = low / (low.max() + 1e-9)
+    ends = int(FPS * 4)
+    home = sum(part.mean(axis=1) for part in (chroma[:, :ends], chroma[:, -2 * ends : -ends]))
+    deep = sum(part.mean(axis=1) for part in (bass[:, :ends], bass[:, -2 * ends : -ends]))
+    home = home / (home.max() + 1e-9) * 0.5 + deep / (deep.max() + 1e-9) * 0.5
+    scores = np.nan_to_num(fits) + 0.2 * np.tile(low, 2) + 0.3 * np.tile(home, 2)
     order = np.argsort(-scores, kind="stable")
     best = int(order[0])
     margin = scores[best] - scores[order[1]]
-    fit = np.clip((scores[best] - 0.55) / 0.4, 0, 1)
-    confidence = float(fit * np.clip(margin / 0.15, 0, 1))
+    confidence = float(np.clip((fits[best] - 0.3) / 0.4, 0, 1) * np.clip(margin / 0.15, 0, 1))
     tonic, mode = best % 12, "major" if best < 12 else "minor"
-    clear = confidence >= 0.4
+    relative = (tonic + (9 if mode == "major" else 3)) % 12
+    if home[relative] > home[tonic]:
+        confidence *= 0.3
+    clear = confidence >= 0.5
     label = f"{NOTE_NAMES[tonic]} {mode}" if clear else "Key unclear"
     return Key(tonic=tonic, mode=mode, confidence=round(confidence, 3), clear=clear, label=label)
 
@@ -339,7 +361,7 @@ def analyse_samples(
     progress("rhythm", 1)
 
     # Sum energy, not peaks, so a short loud click does not outvote a held chord.
-    key = _key(m["chroma"].mean(axis=1), m["bass"].mean(axis=1))
+    key = _key(m["chroma"], m["bass"])
     chroma = m["chroma"] / (m["chroma"].max(axis=0, keepdims=True) + 1e-6)
     smooth = gaussian_filter1d(m["chroma"], FPS * 0.35, axis=1)
     profile = np.roll(MAJOR if key.mode == "major" else MINOR, key.tonic)
