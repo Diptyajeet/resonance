@@ -7,7 +7,7 @@ const KEPT = 6;
 
 /** Builds a form away from the main thread. */
 export function loadForm(request: FormRequest): Promise<Form> {
-  const name = `${request.slug}/${request.family}`;
+  const name = `${request.analysis} ${request.family} ${request.stage ?? ''}`;
   const found = cache.get(name);
   if (found) return found;
   const form = new Promise<Form>((resolve, reject) => {

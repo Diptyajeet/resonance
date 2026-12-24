@@ -1,14 +1,25 @@
 'use client';
 
 import type { Form } from '@resonance/form';
-import { formatTime, PRODUCT_NAME } from '@resonance/shared';
+import { formatTime } from '@resonance/shared';
 import Link from 'next/link';
-import { Suspense, useEffect, useMemo, useRef, useState, ViewTransition } from 'react';
-import { describe, FAMILY_NAMES } from '@/lib/describe';
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  ViewTransition,
+  type ReactNode,
+} from 'react';
+import { describe, madeOf } from '@/lib/describe';
+import { STAGES } from '@/lib/growth';
 import { loadForm } from '@/lib/load-form';
 import { Player } from '@/lib/player';
 import type { Work } from '@/lib/works';
 import { QualityMenu } from './quality-menu';
+import { SiteHeader } from './site-header';
 import { Stage } from './stage';
 import { PlayButton, Scrubber, usePlayerState } from './transport';
 
@@ -17,35 +28,77 @@ interface Props {
   /** The entrance shows one button. The rest arrives once something plays. */
   entrance?: boolean;
   next?: { slug: string; title: string };
+  /** The person who made it. */
+  by?: string;
+  /** Shows it growing from what was measured first to what was measured last. */
+  grow?: boolean;
+  /** Leaves room to see that more follows below. */
+  short?: boolean;
+  /** Where to report that somebody pressed play. */
+  countAt?: string;
+  children?: ReactNode;
 }
 
-export function SculptureView({ work, entrance = false, next }: Props) {
+/** One stage of growth, and a moment to look at it. */
+const STAGE_TIME = 2600;
+const GROWING = {
+  rhythm: 'The rhythm makes the spine',
+  pitch: 'Pitch gives it colour',
+  energy: 'Energy gives it mass',
+};
+
+export function SculptureView(props: Props) {
+  const {
+    work,
+    entrance = false,
+    next,
+    by,
+    grow = false,
+    short = false,
+    countAt,
+    children,
+  } = props;
   const [player, setPlayer] = useState<Player>();
   const [form, setForm] = useState<Form>();
   const [reading, setReading] = useState(false);
   const markers = useRef<(HTMLElement | null)[]>([]);
   const state = usePlayerState(player);
   const started = state !== 'idle';
-  const { slug, title, family, moment, duration } = work;
+  const { slug, title, family, material, moment, duration, analysis, audio } = work;
+  const [grown, setGrown] = useState(grow ? 0 : STAGES.length);
+  const stage = STAGES[grown];
+  const [shown, setShown] = useState(false);
+  const onShown = useCallback(() => setShown(true), []);
 
   useEffect(() => {
-    const created = new Player(`/tracks/${slug}.mp3`, duration);
+    const created = new Player(audio, duration);
     setPlayer(created);
     return () => {
       created.dispose();
       setPlayer(undefined);
     };
-  }, [slug, duration]);
+  }, [audio, duration]);
+
+  useEffect(() => {
+    if (!stage || !shown) return;
+    const timer = setTimeout(() => setGrown((count) => count + 1), STAGE_TIME);
+    return () => clearTimeout(timer);
+  }, [stage, shown]);
+
+  useEffect(() => {
+    // Only a number in the maker's studio. Nothing depends on it, so a failure is fine.
+    if (started && countAt) void fetch(countAt, { method: 'POST' }).catch(() => {});
+  }, [started, countAt]);
 
   // The labels come from the form itself, not from the 3D view, so they work without it.
   const toggleReading = () => {
     setReading((on) => !on);
-    if (!form) loadForm({ slug, family }).then(setForm, () => setReading(false));
+    if (!form) loadForm({ analysis, family }).then(setForm, () => setReading(false));
   };
 
   const pieces = useMemo(
-    () => [{ slug, family, moment, duration }],
-    [slug, family, moment, duration],
+    () => [{ analysis, family, material, moment, duration, stage }],
+    [analysis, family, material, moment, duration, stage],
   );
   const facts = [
     ['Tempo', work.tempo === null ? 'Pulse unclear' : `${work.tempo} BPM`],
@@ -54,20 +107,21 @@ export function SculptureView({ work, entrance = false, next }: Props) {
   ];
   const full = !entrance || started;
 
-  return (
+  const view = (
     <main
       data-meter={started ? player?.transport : undefined}
-      className="relative h-dvh min-h-[560px] overflow-hidden text-[13px]"
+      className={`relative min-h-[560px] overflow-hidden text-[13px] ${short ? 'h-[88dvh]' : 'h-dvh'}`}
     >
       <ViewTransition name={`work-${slug}`} default="none" share="auto">
         <div className="absolute inset-0">
           <Suspense fallback={null}>
             <Stage
-              still={slug}
+              still={work.still}
               pieces={pieces}
-              label={describe(title, family)}
+              label={describe(title, family, material)}
               player={player}
               markers={markers}
+              onShown={onShown}
             />
           </Suspense>
         </div>
@@ -89,24 +143,16 @@ export function SculptureView({ work, entrance = false, next }: Props) {
           </span>
         ))}
 
-      <header className="pointer-events-none absolute inset-x-5 top-5 flex items-center justify-between gap-4 md:inset-x-10 md:top-8 *:pointer-events-auto">
-        <Link href="/" className="py-1 font-medium">
-          {PRODUCT_NAME}
-        </Link>
-        <nav aria-label="Main" className="flex items-center gap-5">
-          <Link href="/works" className="py-1 text-quiet underline-offset-4 hover:underline">
-            All works
+      <SiteHeader over>
+        {next && (
+          <Link
+            href={`/works/${next.slug}`}
+            className="hidden py-1 text-quiet underline-offset-4 hover:underline sm:block"
+          >
+            Next: {next.title}
           </Link>
-          {next && (
-            <Link
-              href={`/works/${next.slug}`}
-              className="hidden py-1 text-quiet underline-offset-4 hover:underline sm:block"
-            >
-              Next: {next.title}
-            </Link>
-          )}
-        </nav>
-      </header>
+        )}
+      </SiteHeader>
 
       {reading && form && (
         <section
@@ -142,10 +188,18 @@ export function SculptureView({ work, entrance = false, next }: Props) {
       )}
 
       <section className="pointer-events-none absolute inset-x-5 bottom-5 grid gap-5 md:inset-x-10 md:bottom-8 *:pointer-events-auto">
-        <div className="flex items-end justify-between gap-6">
+        {stage && (
+          <p role="status" className="text-[17px]">
+            {shown ? GROWING[stage] : 'Making its form'}
+          </p>
+        )}
+        <div className={`flex items-end justify-between gap-6 ${stage ? 'invisible' : ''}`}>
           <div>
             <h1 className="text-[22px] leading-tight font-medium">{title}</h1>
-            <p className="mt-1 text-quiet">{FAMILY_NAMES[family]}</p>
+            <p className="mt-1 text-quiet">
+              {madeOf(family, material)}
+              {by && <span className="block">Grown by {by}</span>}
+            </p>
             <dl
               className={`mt-4 grid-cols-[4.5rem_auto] gap-y-1 ${reading ? 'hidden md:grid' : 'grid'}`}
             >
@@ -171,7 +225,7 @@ export function SculptureView({ work, entrance = false, next }: Props) {
             </div>
           )}
         </div>
-        <div className="flex min-h-12 items-center gap-4">
+        <div className={`flex min-h-12 items-center gap-4 ${stage ? 'invisible' : ''}`}>
           <PlayButton player={player} title={title} />
           {full && player && <Scrubber player={player} cuts={work.cuts} />}
         </div>
@@ -180,5 +234,11 @@ export function SculptureView({ work, entrance = false, next }: Props) {
         </p>
       </section>
     </main>
+  );
+  return (
+    <>
+      {view}
+      {children}
+    </>
   );
 }

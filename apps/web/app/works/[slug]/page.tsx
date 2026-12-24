@@ -7,10 +7,6 @@ interface Props {
   params: Promise<{ slug: string }>;
 }
 
-export const dynamicParams = false;
-
-export const generateStaticParams = () => allWorks().map(({ slug }) => ({ slug }));
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: findWork((await params).slug)?.title };
 }

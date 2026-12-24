@@ -9,7 +9,16 @@ import { pass, renderOutput, uniform } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { createLive } from '@/lib/live';
 import { loadForm } from '@/lib/load-form';
-import { createMaterial, toGeometry, USUAL } from '@/lib/materials';
+import { materialOf } from '@/lib/describe';
+import type { GrowthStage } from '@/lib/growth';
+import {
+  createMaterial,
+  createWipe,
+  toGeometry,
+  wipeMaterial,
+  type Material,
+  type Wipe,
+} from '@/lib/materials';
 import { Motion, type Hand } from '@/lib/motion';
 import type { Player } from '@/lib/player';
 import {
@@ -25,8 +34,12 @@ import { Governor, TIERS, type Tier } from '@/lib/tiers';
 import { listenToHand } from '@/lib/touch';
 
 export interface Piece {
-  slug: string;
+  /** Address of the analysis it grows from. */
+  analysis: string;
   family: Family;
+  material?: Material | null;
+  /** Set while it grows: how much of the analysis it shows. */
+  stage?: GrowthStage;
   /** The moment being shown before anything is played, from 0 to 1. */
   moment: number;
   duration: number;
@@ -82,25 +95,30 @@ interface SculptureProps {
   markers?: SceneProps['markers'];
   light: { value: number };
   measured?: boolean;
+  wipe?: Wipe;
+  leaving?: boolean;
 }
 
-function Sculpture({ piece, form, x, quiet, player, markers, light, measured }: SculptureProps) {
+function Sculpture(props: SculptureProps) {
+  const { piece, form, x, quiet, player, markers, light, measured, wipe, leaving } = props;
   const { camera, size, invalidate, gl, scene } = useThree();
   const turning = useRef<THREE.Group>(null);
   const hand = useRef<Hand>({ yaw: 0, pitch: 0, scrub: null });
   const parts = useMemo(() => {
     const live = createLive();
+    const materials = createMaterial(materialOf(form.family, piece.material), live);
+    if (wipe) for (const material of materials) wipeMaterial(material, wipe, !!leaving);
     const mount = form.stand === 'pin' ? createMount(restingPoint(form)) : createPlinth();
     return {
       live,
       motion: new Motion(form, piece, live, quiet, player),
       geometry: toGeometry(form.levels[0]),
       body: new THREE.Mesh(toGeometry(form.levels[1])),
-      materials: createMaterial(USUAL[form.family], live),
+      materials,
       mount,
       height: form.stand === 'pin' ? 0 : FLOOR + PLINTH - lowest(form),
     };
-  }, [form, piece, quiet, player]);
+  }, [form, piece, quiet, player, wipe, leaving]);
 
   useEffect(
     () => () => {
@@ -185,9 +203,9 @@ function Sculpture({ piece, form, x, quiet, player, markers, light, measured }: 
             frustumCulled={false}
           />
         ))}
-        {form.stand === 'pin' && <primitive object={parts.mount} />}
+        {form.stand === 'pin' && !leaving && <primitive object={parts.mount} />}
       </group>
-      {form.stand === 'base' && <primitive object={parts.mount} />}
+      {form.stand === 'base' && !leaving && <primitive object={parts.mount} />}
     </group>
   );
 }
@@ -209,8 +227,18 @@ function aim(
   camera.lookAt(0, -0.16, 0);
 }
 
-function Room(props: SceneProps & { forms: Form[] }) {
-  const { pieces, forms, tier, onReady, onSlow, onLost } = props;
+/** What stands in the room, and what it is replacing while it grows. */
+interface Shown {
+  pieces: Piece[];
+  forms: Form[];
+  before?: { piece: Piece; form: Form };
+}
+
+const GROW_SECONDS = 1.8;
+
+function Room(props: SceneProps & { shown: Shown }) {
+  const { shown, tier, onReady, onSlow, onLost } = props;
+  const { pieces, forms, before } = shown;
   const renderer = useThree((state) => state.gl) as unknown as THREE.WebGPURenderer;
   const { scene, camera, size, invalidate } = useThree();
   const settings = TIERS[tier];
@@ -218,6 +246,10 @@ function Room(props: SceneProps & { forms: Form[] }) {
   const governor = useRef(new Governor());
 
   const light = useMemo(() => uniform(1), []);
+  const growing = pieces[0]?.stage !== undefined;
+  // A new wipe for each new form, starting from nothing.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const wipe = useMemo(() => (growing ? createWipe() : undefined), [growing, forms]);
   const backdrop = useMemo(() => createBackdrop(light), [light]);
   const floor = useMemo(
     () => createFloor(light, settings.mirror, settings.taps),
@@ -268,7 +300,11 @@ function Room(props: SceneProps & { forms: Form[] }) {
   }, [camera, size, pieces.length, invalidate, tier]);
 
   useFrame((_, delta) => {
-    const before = performance.now();
+    if (wipe && wipe.value < 1) {
+      wipe.value = Math.min(1, wipe.value + Math.min(delta, 0.1) / GROW_SECONDS);
+      invalidate();
+    }
+    const began = performance.now();
     if (pipeline) pipeline.render();
     else renderer.render(scene, camera);
     // The first frames compile shaders. Two complete frames mean the picture is really there.
@@ -280,7 +316,7 @@ function Room(props: SceneProps & { forms: Form[] }) {
       else {
         void backend.device.queue
           .onSubmittedWorkDone()
-          .then(() => onReady('webgpu', performance.now() - before));
+          .then(() => onReady('webgpu', performance.now() - began));
       }
     }
     if (frames.current > 30) {
@@ -297,30 +333,52 @@ function Room(props: SceneProps & { forms: Form[] }) {
       <spotLight position={[1.6, 5, 2.4]} angle={0.4} penumbra={0.9} intensity={70} />
       {pieces.map((piece, i) => (
         <Sculpture
-          key={`${piece.slug}/${piece.family}`}
+          key={`${piece.analysis}/${piece.family}/${piece.material}/${piece.stage}`}
           piece={piece}
           form={forms[i]!}
           x={(i - (pieces.length - 1) / 2) * GAP}
-          quiet={props.quiet}
+          quiet={props.quiet || growing}
           player={i === 0 ? props.player : undefined}
           markers={i === 0 ? props.markers : undefined}
           light={light}
           measured={props.continuous}
+          wipe={wipe}
         />
       ))}
+      {before && wipe && (
+        <Sculpture
+          key={`before ${before.piece.stage}`}
+          {...before}
+          x={0}
+          quiet
+          light={light}
+          wipe={wipe}
+          leaving
+        />
+      )}
     </>
   );
 }
 
 export default function Scene(props: SceneProps) {
-  const [forms, setForms] = useState<Form[]>();
+  const [shown, setShown] = useState<Shown>();
   const { onFail, pieces, tier } = props;
   useEffect(() => {
     let current = true;
-    Promise.all(pieces.map(({ slug, family }) => loadForm({ slug, family }))).then(
+    Promise.all(
+      pieces.map(({ analysis, family, stage }) => loadForm({ analysis, family, stage })),
+    ).then(
       (loaded) => {
         if (!current) return;
-        setForms(loaded);
+        // Kept together, so that a form is never drawn with another piece's details.
+        setShown((last) => ({
+          pieces,
+          forms: loaded,
+          before:
+            pieces[0]?.stage && last?.pieces[0]?.stage
+              ? { piece: last.pieces[0], form: last.forms[0]! }
+              : undefined,
+        }));
       },
       (error: unknown) => current && onFail(error),
     );
@@ -329,7 +387,7 @@ export default function Scene(props: SceneProps) {
     };
   }, [pieces, onFail]);
 
-  if (!forms) return null;
+  if (!shown) return null;
   const { post, pixelRatio } = TIERS[tier];
   return (
     <Canvas
@@ -352,7 +410,7 @@ export default function Scene(props: SceneProps) {
         return renderer as never;
       }}
     >
-      <Room {...props} forms={forms} />
+      <Room {...props} shown={shown} />
     </Canvas>
   );
 }

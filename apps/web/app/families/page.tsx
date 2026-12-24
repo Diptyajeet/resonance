@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { Stage } from '@/components/stage';
-import { FAMILY_NAMES } from '@/lib/describe';
+import { madeOf } from '@/lib/describe';
 import { findWork } from '@/lib/works';
 
 export const metadata: Metadata = { title: 'The four families' };
@@ -18,13 +18,13 @@ const TIME = {
 
 export default function Families() {
   // One track in all four families, so every difference comes from the family.
-  const { slug, title, moment, duration } = findWork('undertow')!;
+  const { analysis, title, moment, duration } = findWork('undertow')!;
   return (
     <main className="relative h-dvh min-h-[560px] overflow-hidden text-[13px]">
       <Suspense fallback={null}>
         <Stage
           still="families"
-          pieces={FAMILIES.map((family) => ({ slug, family, moment, duration }))}
+          pieces={FAMILIES.map((family) => ({ analysis, family, moment, duration }))}
           label={`${title} four times: as a glass ribbon, a lacquered flower, a standing stone and a school of metal blades.`}
         />
       </Suspense>
@@ -41,7 +41,7 @@ export default function Families() {
         <ul className="mt-4 grid grid-cols-4 gap-2 text-center">
           {FAMILIES.map((family) => (
             <li key={family}>
-              <h2 className="font-medium">{FAMILY_NAMES[family]}</h2>
+              <h2 className="font-medium">{madeOf(family)}</h2>
               <p className="mt-0.5 text-quiet">{TIME[family]}</p>
             </li>
           ))}

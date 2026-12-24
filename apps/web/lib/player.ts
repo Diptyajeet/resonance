@@ -21,6 +21,8 @@ export class Player {
   ) {
     this.element = new Audio();
     this.element.preload = 'metadata';
+    // Uploaded tracks live on another origin. Without this, their sound could not be measured.
+    this.element.crossOrigin = 'anonymous';
     this.element.src = src;
     const on = (event: string, state: PlayerState) =>
       this.element.addEventListener(event, () => this.set(state));

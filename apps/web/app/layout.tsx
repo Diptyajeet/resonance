@@ -1,6 +1,7 @@
 import { PRODUCT_NAME } from '@resonance/shared';
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
+import { connection } from 'next/server';
 import type { ReactNode } from 'react';
 import './globals.css';
 
@@ -17,7 +18,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: '#08090a' };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // Every page needs a fresh nonce for its scripts, so none can be built ahead of time.
+  await connection();
   return (
     <html lang="en" className={label.variable}>
       <body>{children}</body>

@@ -1,6 +1,7 @@
-import type { Family, Mesh as FormMesh } from '@resonance/form';
+import type { Mesh as FormMesh } from '@resonance/form';
 import * as THREE from 'three/webgpu';
 import {
+  attribute,
   dot,
   exp,
   float,
@@ -13,6 +14,7 @@ import {
   positionLocal,
   positionViewDirection,
   smoothstep,
+  uniform,
   vec3,
 } from 'three/tsl';
 import { surface, type Live } from './live';
@@ -31,16 +33,18 @@ export function toGeometry(mesh: FormMesh): THREE.BufferGeometry {
 
 export type Material = 'glass' | 'metal' | 'stone' | 'ink';
 
-/** What each family is made of until its owner chooses something else. */
-export const USUAL: Record<Family, Material> = {
-  ribbon: 'glass',
-  bloom: 'ink',
-  monolith: 'stone',
-  swarm: 'metal',
-};
-
 export const createMaterial = (kind: Material, live: Live): THREE.NodeMaterial[] =>
   ({ glass, metal, stone, ink })[kind](live);
+
+/** How far a new form has grown over the old one, from 0 to 1 along the track. */
+export const createWipe = () => uniform(0);
+export type Wipe = ReturnType<typeof createWipe>;
+
+/** Shows only the part of a form that the wipe has reached, or has not reached yet. */
+export function wipeMaterial(material: THREE.NodeMaterial, wipe: Wipe, leaving: boolean): void {
+  const moment = attribute<'float'>('moment', 'float');
+  material.maskNode = leaving ? moment.greaterThan(wipe) : moment.lessThanEqual(wipe);
+}
 
 /**
  * Cast glass in two layers over one geometry. The inner layer is the far wall of the glass,
