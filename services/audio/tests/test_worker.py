@@ -21,6 +21,7 @@ class WebApp:
         self.file = TRACK.read_bytes()
         self.known: set[str] = set()
         self.lost = False
+        self.key_told = threading.Event()
         app = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -33,6 +34,8 @@ class WebApp:
                 body = json.loads(self.rfile.read(int(self.headers["content-length"])))
                 assert self.headers["authorization"] == "Bearer token"
                 app.reports.append(body)
+                if "key" in body.get("facts", {}):
+                    app.key_told.set()
                 self.send_response(409 if app.lost else 200)
                 self.end_headers()
                 answer = {"ok": True}
@@ -65,14 +68,23 @@ def web():
     app.server.shutdown()
 
 
-def test_measures_a_track_and_reports_what_it_finds(web):
+def test_measures_a_track_and_reports_what_it_finds(web, monkeypatch):
+    measure = worker.analyse_file
+
+    def analyse_file(*given):
+        found = measure(*given)
+        # On a busy computer the job could end before the beat with the key has left.
+        assert web.key_told.wait(20)
+        return found
+
+    monkeypatch.setattr(worker, "analyse_file", analyse_file)
     web.work()
     last = web.result()
     assert last["kind"] == "finish"
     analysis = Analysis.model_validate(last["analysis"])
     assert analysis.source.sha256 == sha256(TRACK)
-    beats = [report for report in web.reports if report["kind"] == "beat"]
-    assert beats[-1]["facts"]["key"] == analysis.harmony.key.label
+    keys = {report["facts"].get("key") for report in web.reports if report["kind"] == "beat"}
+    assert keys - {None} == {analysis.harmony.key.label}
     assert all(report["attemptId"] == "attempt" for report in web.reports)
 
 
