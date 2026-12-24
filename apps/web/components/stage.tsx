@@ -2,8 +2,10 @@
 
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { Component, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { TIERS, type Tier } from '@/lib/tiers';
+import { Component, useCallback, useEffect, useState, type ReactNode, type RefObject } from 'react';
+import type { Player } from '@/lib/player';
+import { useQuality, useQuietMotion } from '@/lib/settings';
+import { isQuality, roomForHigh, type Tier } from '@/lib/tiers';
 import type { Piece } from './scene';
 
 const Scene = dynamic(() => import('./scene'), { ssr: false });
@@ -26,14 +28,27 @@ interface StageProps {
   label: string;
   /** Name of the picture in public/stills. */
   still: string;
+  player?: Player;
+  markers?: RefObject<(HTMLElement | null)[]>;
 }
 
+/** Phones start low. Everything else starts at Medium and is measured from there. */
+const firstTier = (): Tier =>
+  matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700
+    ? 'low'
+    : 'medium';
+
 /** A still picture first. The 3D view loads after the page's text and fades in over it. */
-export function Stage({ pieces, label, still }: StageProps) {
+export function Stage({ pieces, label, still, player, markers }: StageProps) {
   const query = useSearchParams();
+  const saved = useQuality();
+  const quiet = useQuietMotion();
   const [start, setStart] = useState(false);
+  const [measured, setMeasured] = useState<Tier>();
   const [backend, setBackend] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [losses, setLosses] = useState(0);
+
   useEffect(() => {
     const frame = requestAnimationFrame(() => setStart(true));
     return () => cancelAnimationFrame(frame);
@@ -42,14 +57,34 @@ export function Stage({ pieces, label, still }: StageProps) {
     console.warn('Showing the still picture, because the 3D view could not start.', reason);
     setFailed(true);
   }, []);
+  const onReady = useCallback((name: string, gpuTime: number | null) => {
+    setBackend(name);
+    setMeasured((tier) => tier ?? (gpuTime !== null && roomForHigh(gpuTime) ? 'high' : tier));
+  }, []);
+  const onLost = useCallback(() => {
+    setBackend(undefined);
+    setLosses((count) => count + 1);
+  }, []);
+
   const asked = query.get('tier');
-  const tier: Tier = asked && asked in TIERS ? (asked as Tier) : 'medium';
+  const quality = isQuality(asked) ? asked : saved;
+  const automatic = quality === 'auto';
+  const tier: Tier | undefined =
+    !start || !quality || quality === 'still'
+      ? undefined
+      : quality === 'auto'
+        ? (measured ?? firstTier())
+        : quality;
+  // One loss can be a driver restart. A second one means 3D is not safe here.
+  const live = tier !== undefined && !failed && losses < 2;
+  const shown = live && backend !== undefined;
   return (
     <div
       role="img"
       aria-label={label}
-      data-stage={failed ? 'still' : backend ? 'live' : 'loading'}
+      data-stage={shown ? 'live' : live || !quality || !start ? 'loading' : 'still'}
       data-backend={backend}
+      data-tier={tier}
       className="absolute inset-0"
     >
       <picture>
@@ -59,20 +94,26 @@ export function Stage({ pieces, label, still }: StageProps) {
           src={`/stills/${still}.webp`}
           alt=""
           fetchPriority="high"
-          className="absolute inset-0 size-full object-cover"
+          className={`absolute inset-0 size-full object-cover transition-opacity duration-700 motion-reduce:duration-200 ${shown ? 'opacity-0' : ''}`}
         />
       </picture>
-      {start && !failed && (
+      {live && (
         <div
-          className={`absolute inset-0 transition-opacity duration-700 motion-reduce:duration-200 ${backend ? 'opacity-100' : 'opacity-0'}`}
+          className={`absolute inset-0 transition-opacity duration-700 motion-reduce:duration-200 ${shown ? 'opacity-100' : 'opacity-0'}`}
         >
           <Guard onFail={onFail}>
             <Scene
+              key={losses}
               pieces={pieces}
               tier={tier}
+              player={player}
+              quiet={quiet}
+              markers={markers}
               forceWebGL={query.get('renderer') === 'webgl'}
               continuous={query.has('measure')}
-              onReady={setBackend}
+              onReady={onReady}
+              onSlow={automatic ? setMeasured : undefined}
+              onLost={onLost}
               onFail={onFail}
             />
           </Guard>

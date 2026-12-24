@@ -1,26 +1,31 @@
 import type { Form } from '@resonance/form';
-import type { SeedSlug } from './seeds';
+import type { FormRequest } from './form.worker';
 
-const cache = new Map<SeedSlug, Promise<Form>>();
+const cache = new Map<string, Promise<Form>>();
+/** Forms are a few megabytes each, so only the last few are kept. */
+const KEPT = 6;
 
-/** Builds a form away from the main thread, once per track. */
-export function loadForm(slug: SeedSlug): Promise<Form> {
-  let form = cache.get(slug);
-  if (!form) {
-    form = new Promise((resolve, reject) => {
-      const worker = new Worker(new URL('./form.worker.ts', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }: MessageEvent<Form>) => {
-        resolve(data);
-        worker.terminate();
-      };
-      worker.onerror = (event) => {
-        cache.delete(slug);
-        reject(new Error(event.message));
-        worker.terminate();
-      };
-      worker.postMessage(slug);
-    });
-    cache.set(slug, form);
-  }
+/** Builds a form away from the main thread. */
+export function loadForm(request: FormRequest): Promise<Form> {
+  const name = `${request.slug}/${request.family}`;
+  const found = cache.get(name);
+  if (found) return found;
+  const form = new Promise<Form>((resolve, reject) => {
+    const worker = new Worker(new URL('./form.worker.ts', import.meta.url), { type: 'module' });
+    const fail = (message: string) => {
+      cache.delete(name);
+      worker.terminate();
+      reject(new Error(message));
+    };
+    worker.onmessage = ({ data }: MessageEvent<{ form?: Form; error?: string }>) => {
+      if (!data.form) return fail(data.error ?? 'The form could not be built.');
+      resolve(data.form);
+      worker.terminate();
+    };
+    worker.onerror = (event) => fail(event.message);
+    worker.postMessage(request);
+  });
+  cache.set(name, form);
+  if (cache.size > KEPT) cache.delete(cache.keys().next().value!);
   return form;
 }

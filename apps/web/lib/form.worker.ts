@@ -1,9 +1,20 @@
-import { generateForm } from '@resonance/form';
-import { SEEDS, type SeedSlug } from './seeds';
+import { generateForm, type Family } from '@resonance/form';
+import type { Analysis } from '@resonance/shared';
 
-self.onmessage = ({ data }: MessageEvent<SeedSlug>) => {
-  const { analysis } = SEEDS[data];
-  const form = generateForm({ analysis, family: 'ribbon', seed: analysis.source.sha256 });
-  const buffers = form.levels.flatMap((mesh) => Object.values(mesh).map((part) => part.buffer));
-  self.postMessage(form, { transfer: [...buffers, form.path.buffer] });
+export interface FormRequest {
+  slug: string;
+  family: Family;
+}
+
+self.onmessage = async ({ data }: MessageEvent<FormRequest>) => {
+  try {
+    const answer = await fetch(`/tracks/${data.slug}.json`);
+    if (!answer.ok) throw new Error(`The analysis could not be loaded (${answer.status}).`);
+    const { analysis } = (await answer.json()) as { analysis: Analysis };
+    const form = generateForm({ analysis, family: data.family, seed: analysis.source.sha256 });
+    const buffers = form.levels.flatMap((mesh) => Object.values(mesh).map((part) => part.buffer));
+    self.postMessage({ form }, { transfer: [...buffers, form.path.buffer, form.turn.buffer] });
+  } catch (error) {
+    self.postMessage({ error: error instanceof Error ? error.message : String(error) });
+  }
 };

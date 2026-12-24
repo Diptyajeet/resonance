@@ -24,3 +24,51 @@ body {
   outline: 2px solid var(--color-text);
   outline-offset: 4px;
 }
+
+.scrubber {
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.scrubber::-webkit-slider-runnable-track {
+  height: 2px;
+  background: linear-gradient(to right, var(--color-text) var(--done, 0%), #5b5953 var(--done, 0%));
+}
+
+.scrubber::-moz-range-track {
+  height: 2px;
+  background: #5b5953;
+}
+
+.scrubber::-moz-range-progress {
+  height: 2px;
+  background: var(--color-text);
+}
+
+.scrubber::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -5px;
+  appearance: none;
+  border-radius: 50%;
+  background: var(--color-text);
+}
+
+.scrubber::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-text);
+}
+
+/* Markers belong to the 3D view. The numbered list says the same without it. */
+main:has([data-stage='still']) .marker {
+  display: none;
+}

@@ -11,12 +11,16 @@ import {
   screenCoordinate,
   sin,
   smoothstep,
+  uniform,
   uv,
   vec2,
   vec4,
 } from 'three/tsl';
 
 export const FLOOR = -1.16;
+
+/** How awake the room is, from 0 to 1. */
+type Light = ReturnType<typeof uniform<'float', number>>;
 
 /** Light cards around the piece, as in a photographer's studio. The glass shows them as edges. */
 export function createEnvironment(renderer: THREE.WebGPURenderer): THREE.Texture {
@@ -53,21 +57,32 @@ export function createEnvironment(renderer: THREE.WebGPURenderer): THREE.Texture
 }
 
 /** A wall of near-darkness with one soft pool of light, so the glass has something to bend. */
-export function createBackdrop(): THREE.Mesh {
+export function createBackdrop(light: Light): THREE.Mesh {
   const material = new THREE.MeshBasicNodeMaterial({ depthWrite: false });
   const from = uv().sub(vec2(0.5, 0.2)).mul(vec2(2.1, 1.35));
   // The wall sinks into shadow before it meets the floor, so no line cuts behind the piece.
   const pool = smoothstep(0.4, 0, length(from))
     .pow(2)
     .mul(smoothstep(0.075, 0.25, uv().y));
-  material.colorNode = mix(color(0x030304), color(0x46474a), pool);
+  material.colorNode = mix(color(0x030304), color(0x46474a), pool.mul(light));
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(22, 12), material);
   mesh.position.set(0, FLOOR + 5, -5);
   return mesh;
 }
 
 /** Dark polished stone. Reflections soften with distance from what they reflect. */
-export function createFloor(resolution: number, taps: number) {
+export function createFloor(light: Light, resolution: number, taps: number) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(200, 200));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = FLOOR;
+  const pool = smoothstep(3.4, 0, length(positionWorld.xz)).pow(2).mul(0.012).mul(light);
+  const stone = color(0xd9dde6).mul(pool).add(0.0012);
+  if (taps === 0) {
+    const plain = new THREE.MeshBasicNodeMaterial();
+    plain.colorNode = stone;
+    mesh.material = plain;
+    return { mesh, target: new THREE.Object3D(), dispose: () => plain.dispose() };
+  }
   const mirror = reflector({ resolutionScale: resolution, bounces: false });
   mirror.target.rotateX(-Math.PI / 2);
   mirror.target.position.y = FLOOR;
@@ -89,14 +104,18 @@ export function createFloor(resolution: number, taps: number) {
       sum.addAssign(mirror.sample(mirror.uvNode!.add(shift)).min(0.9));
     }
     const seen = sum.div(taps).rgb;
-    const pool = smoothstep(3.4, 0, centre).pow(2).mul(0.012);
     const fade = smoothstep(7, 1, centre);
-    return vec4(seen.mul(0.36).mul(fade).add(color(0xd9dde6).mul(pool)).add(0.0012), 1);
+    return vec4(seen.mul(0.36).mul(fade).add(stone), 1);
   })();
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), material);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = FLOOR;
-  return { mesh, target: mirror.target, dispose: () => mirror.dispose() };
+  mesh.material = material;
+  return {
+    mesh,
+    target: mirror.target,
+    dispose: () => {
+      mirror.dispose();
+      material.dispose();
+    },
+  };
 }
 
 /** A thin steel pin and foot, as museums use to hold small pieces in the air. */
@@ -109,11 +128,31 @@ export function createMount(touch: THREE.Vector3): THREE.Group {
   });
   const dark = steel.clone();
   dark.color.set(0x1d1b19);
-  const height = touch.y - FLOOR;
-  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, height, 16), steel);
-  pin.position.set(touch.x, FLOOR + height / 2, touch.z);
+  // The foot stands under the middle, so it stays still while the piece turns. The pin leans
+  // out to meet pieces that carry their weight to one side.
+  const base = new THREE.Vector3(0, FLOOR, 0);
+  const lean = touch.clone().sub(base);
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, lean.length(), 16), steel);
+  pin.position.copy(base).addScaledVector(lean, 0.5);
+  pin.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), lean.normalize());
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.155, 0.03, 96), dark);
-  foot.position.set(touch.x, FLOOR + 0.015, touch.z);
+  foot.position.y = FLOOR + 0.015;
   group.add(pin, foot);
+  return group;
+}
+
+export const PLINTH = 0.05;
+
+/** A low dark block under pieces that stand on their own weight. */
+export function createPlinth(): THREE.Group {
+  const group = new THREE.Group();
+  const dark = new THREE.MeshStandardNodeMaterial({
+    color: 0x1d1b19,
+    metalness: 1,
+    roughness: 0.42,
+  });
+  const block = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.63, PLINTH, 128), dark);
+  block.position.y = FLOOR + PLINTH / 2;
+  group.add(block);
   return group;
 }
