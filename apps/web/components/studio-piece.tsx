@@ -9,6 +9,7 @@ import { FAMILY_NAMES, MATERIAL_NAMES, materialOf } from '@/lib/describe';
 import type { Material } from '@/lib/materials';
 import { sentence, type News } from '@/lib/progress';
 import type { Work } from '@/lib/works';
+import { ExportPiece } from './export-piece';
 import { SculptureView } from './sculpture-view';
 import { SiteHeader } from './site-header';
 import { Button, inputClass, Problem } from './ui';
@@ -24,6 +25,7 @@ const VISIBILITY: Record<Visibility, [name: string, meaning: string]> = {
 interface Props {
   id: string;
   title: string;
+  owner: string;
   /** Null until the track has been measured. */
   work: Work | null;
   news: News;
@@ -121,7 +123,7 @@ function Measuring({ id, title, first }: { id: string; title: string; first: New
   );
 }
 
-function Editor({ id, work, visibility, removed, link, suggested }: Props & { work: Work }) {
+function Editor({ id, owner, work, visibility, removed, link, suggested }: Props & { work: Work }) {
   const router = useRouter();
   const [problem, setProblem] = useState('');
   const [note, setNote] = useState('');
@@ -228,6 +230,7 @@ function Editor({ id, work, visibility, removed, link, suggested }: Props & { wo
         </p>
         <Problem>{problem}</Problem>
       </div>
+      <ExportPiece work={work} maker={owner} />
       <div className="md:self-start">
         <Delete id={id} />
       </div>

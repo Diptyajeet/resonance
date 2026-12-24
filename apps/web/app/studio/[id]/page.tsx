@@ -20,6 +20,7 @@ export default async function StudioPage({ params }: { params: Promise<{ id: str
     <StudioPiece
       id={id}
       title={piece.title}
+      owner={user.name}
       work={piece.analysisId ? await workOf(db, piece) : null}
       news={{ state, stage, progress, facts, error: state === 'failed' ? error : null }}
       visibility={piece.visibility}

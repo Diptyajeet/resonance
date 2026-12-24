@@ -10,6 +10,7 @@ import { workOf } from '@/lib/visitor-works';
 import { CollectButton } from './collect-button';
 import { Comments } from './comments';
 import { EmbedCode } from './embed-code';
+import { ExportPiece } from './export-piece';
 import { ListenTogether } from './listen-together';
 import { ReportButton } from './report-button';
 import { SculptureView } from './sculpture-view';
@@ -98,6 +99,7 @@ export async function PiecePage({
             </ul>
             {shared && <EmbedCode address={`${siteUrl()}/embed/${id}`} title={piece.title} />}
           </section>
+          {(mine || ownerId === HOUSE) && <ExportPiece work={work} maker={piece.owner} />}
           <Comments id={id} ownerId={ownerId} notes={notes} />
         </div>
         {similar.length > 0 && (
