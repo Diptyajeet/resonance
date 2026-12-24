@@ -14,7 +14,7 @@ Built on branch `m6-release`.
 | Checklist of the brief | State |
 |---|---|
 | Fresh clone runs with the README commands on Windows | Yes, on 24 December 2026, in a folder with a space in its name. From `pnpm dev` through sign-up, upload, playing, a room and the gallery, without browser errors. The tools and downloaded packages were already on the computer |
-| All tests pass locally and in CI, no console errors | Locally yes. CI has never run, because there is no remote |
+| All tests pass locally and in CI, no console errors | Yes. One browser test needs a graphics card and is skipped in CI. Without one, the keyboard and room tests use the still picture, and the export test checks the refusal instead of a video |
 | Main journey on all four tiers | Done by script, every picture looked at. No console errors. `visual-log/m6/tiers.png` |
 | Three rounds for every main view | Below and in the earlier milestones |
 | Reduced motion, keyboard, phone width, slow network, offline | `e2e/everyone.spec.ts` and the other browser tests, `pnpm bench:pages`, pictures at 390x844 |
@@ -144,13 +144,12 @@ To work with a full gallery, fill an empty folder with `pnpm --filter @resonance
 
 - Rooms were tried with two browsers on one computer only: no two devices, no internet between them, no Bluetooth speakers. The room service has never run on Cloudflare itself
 - A host cannot send anyone out of a room
-- CI has never run, and the site has never been deployed
+- The site has never been deployed
 - Phones, Safari, Firefox and graphics cards of their own are untested
 - Accuracy on real recordings is unknown
 - Section joins are sometimes wrong. Cathedral Tide and Night Ferry get more sections than were composed, Basalt fewer
 - On a phone, the four pieces on `/families` are small
 - R2, Resend and a hosted Postgres have never been tried. Only their local versions have
-- The migrations of M4 and M5 and the race conditions have only run on the local database, not on a real Postgres. CI does that on its first run
 - The gallery on High was not measured
 - Pictures of uploaded pieces are drawn on the first request, about one second each
 - A collection has no order of its own, and a comment cannot be edited

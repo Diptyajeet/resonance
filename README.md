@@ -192,7 +192,7 @@ Intel Core Ultra 5 125H with integrated graphics, 24 December 2026. How each num
 - Graphics memory rose slowly over ten walks through the site, and the cause was not found
 - Saved videos are WebM, because Edge crashed while recording MP4. Some programs need them converted
 - High is too slow for the integrated graphics it was tested on
-- Tested in Edge on one Windows laptop. Phones, Safari and Firefox are untested
+- Tried by hand in Edge on one Windows laptop only. The automated tests also run in Chromium on Linux. Phones, Safari and Firefox are untested
 - Tempo may be counted at half or double speed
 - Accuracy is tested on synthesised music only, not on real recordings
 
