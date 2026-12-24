@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Member } from '@/server/auth';
 import type { Db } from '@/server/db';
-import { roomService, siteUrl } from '@/server/env';
+import { hasAccounts, roomService, siteUrl } from '@/server/env';
 import { HOUSE } from '@/server/house';
 import { similarTo, type Sculpture } from '@/server/sculptures';
 import { collectionsOf, commentsOn, likesOf } from '@/server/social';
@@ -61,13 +61,15 @@ export async function PiecePage({
         <div className="grid content-start gap-10">
           <section aria-label="About this piece" className="grid gap-4">
             <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-              <Toggle
-                path={`/api/sculptures/${id}/like`}
-                on={likes.mine}
-                total={likes.total}
-                words={LIKES}
-              />
-              {open && <CollectButton id={id} shelves={shelves} />}
+              {hasAccounts() && (
+                <Toggle
+                  path={`/api/sculptures/${id}/like`}
+                  on={likes.mine}
+                  total={likes.total}
+                  words={LIKES}
+                />
+              )}
+              {open && hasAccounts() && <CollectButton id={id} shelves={shelves} />}
               {shared && roomService() && <ListenTogether id={id} />}
             </div>
             <ul className="flex flex-wrap gap-x-6 gap-y-1 text-quiet *:py-1">
@@ -100,7 +102,7 @@ export async function PiecePage({
             {shared && <EmbedCode address={`${siteUrl()}/embed/${id}`} title={piece.title} />}
           </section>
           {(mine || ownerId === HOUSE) && <ExportPiece work={work} maker={piece.owner} />}
-          <Comments id={id} ownerId={ownerId} notes={notes} />
+          {hasAccounts() && <Comments id={id} ownerId={ownerId} notes={notes} />}
         </div>
         {similar.length > 0 && (
           <section aria-labelledby="similar">

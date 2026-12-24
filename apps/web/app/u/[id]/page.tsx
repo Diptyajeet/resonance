@@ -7,6 +7,7 @@ import { Toggle } from '@/components/toggle';
 import { WorkGrid } from '@/components/work-grid';
 import { currentUser } from '@/server/auth';
 import { getDb } from '@/server/db';
+import { hasAccounts } from '@/server/env';
 import { countPublic, listPublic } from '@/server/sculptures';
 import { collectionsOf, findPerson, followersOf } from '@/server/social';
 
@@ -52,12 +53,14 @@ export default async function PersonPage({ params }: Props) {
               {followers.total === 1 ? '1 follower' : `${followers.total} followers`}
             </p>
           ) : (
-            <Toggle
-              path={`/api/people/${id}/follow`}
-              on={followers.mine}
-              total={followers.total}
-              words={FOLLOWS}
-            />
+            hasAccounts() && (
+              <Toggle
+                path={`/api/people/${id}/follow`}
+                on={followers.mine}
+                total={followers.total}
+                words={FOLLOWS}
+              />
+            )
           )}
         </div>
         {collections.length > 0 && (

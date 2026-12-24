@@ -1,12 +1,11 @@
 import { PRODUCT_NAME } from '@resonance/shared';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { NewsLink } from './visitor';
+import { NewsLink, StudioLink } from './visitor';
 
 const LINKS = [
   ['/gallery', 'Gallery'],
   ['/create', 'Create'],
-  ['/studio', 'Studio'],
 ];
 
 /** `over` lays the header on top of a sculpture. `children` adds links for one page. */
@@ -28,6 +27,7 @@ export function SiteHeader({ over = false, children }: { over?: boolean; childre
             {name}
           </Link>
         ))}
+        <StudioLink />
         <NewsLink />
         {children}
       </nav>

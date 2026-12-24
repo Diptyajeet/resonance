@@ -6,7 +6,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { removeFilesOf } from './account';
 import { getDb } from './db';
-import { adminEmails, isLocal, secret, siteUrl } from './env';
+import { adminEmails, hasAccounts, isLocal, secret, siteUrl } from './env';
 import { sendMail } from './mail';
 import * as schema from './schema';
 
@@ -71,6 +71,7 @@ export const getAuth = () => (store.resonanceAuth ??= create());
 export type Member = Auth['$Infer']['Session']['user'];
 
 export async function currentUser(from?: Headers): Promise<Member | null> {
+  if (!hasAccounts()) return null;
   const auth = await getAuth();
   const found = await auth.api.getSession({ headers: from ?? (await headers()) });
   return found?.user ?? null;

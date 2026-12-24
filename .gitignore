@@ -19,3 +19,4 @@ __pycache__/
 seed-audio/
 .claude/settings.local.json
 .wrangler/
+.vercel/

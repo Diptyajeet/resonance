@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { route } from '@/server/http';
+import { hasAccounts } from '@/server/env';
+import { notFound, route } from '@/server/http';
 import { requestTakedown } from '@/server/moderation';
 
 export const POST = route(
@@ -14,5 +15,9 @@ export const POST = route(
       honest: z.literal(true, 'Confirm that the request is true.'),
     }),
   },
-  ({ db, body: { link, name, email, work } }) => requestTakedown(db, { link, name, email, work }),
+  async ({ db, body: { link, name, email, work } }) => {
+    // Without accounts nobody could read it, and there is no music by visitors.
+    if (!hasAccounts()) throw notFound();
+    return requestTakedown(db, { link, name, email, work });
+  },
 );

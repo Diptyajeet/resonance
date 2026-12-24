@@ -40,8 +40,15 @@ export const cronSecret = () => value('CRON_SECRET');
 export function roomService(): { url: string; secret: string } | null {
   const url = value('ROOMS_URL') ?? (isLocal() ? 'ws://127.0.0.1:8012' : undefined);
   const shared = value('ROOMS_SECRET');
-  return url && shared ? { url, secret: shared } : null;
+  // Opening a room needs an account.
+  return hasAccounts() && url && shared ? { url, secret: shared } : null;
 }
+
+/**
+ * A site without mail, storage and an audio service can still show its own works. With
+ * ACCOUNTS=off nobody can sign in or add anything, and proxy.ts closes the pages for it.
+ */
+export const hasAccounts = () => value('ACCOUNTS') !== 'off';
 
 export const adminEmails = () =>
   (value('ADMIN_EMAILS') ?? '')

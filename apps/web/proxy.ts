@@ -1,14 +1,21 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 // Uploads go straight to R2, and sound comes straight from it.
-const storage = process.env.DATABASE_URL
+const storage = process.env.R2_ACCOUNT_ID
   ? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`
   : '';
 // Listening rooms are a service of their own.
 const rooms = process.env.ROOMS_URL ?? (process.env.DATABASE_URL ? '' : 'ws://127.0.0.1:8012');
 
+/** Pages that make no sense where nobody can sign in. "Create" explains why. See server/env.ts. */
+const FOR_MEMBERS =
+  /^\/(sign-in|sign-up|forgot-password|reset-password|studio|account|news|admin|takedown)(\/|$)/;
+
 /** Only scripts that this response names may run. */
 export function proxy(request: NextRequest) {
+  if (process.env.ACCOUNTS === 'off' && FOR_MEMBERS.test(request.nextUrl.pathname)) {
+    return NextResponse.redirect(new URL('/create', request.url));
+  }
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const dev = process.env.NODE_ENV === 'development';
   const policy = [

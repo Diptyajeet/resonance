@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { OfflineHelp } from '@/components/offline-help';
 import { VisitorProvider } from '@/components/visitor';
 import { currentUser } from '@/server/auth';
+import { hasAccounts } from '@/server/env';
 import './globals.css';
 
 const label = localFont({
@@ -28,7 +29,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en" className={label.variable}>
       <body>
-        <VisitorProvider id={user?.id ?? null}>{children}</VisitorProvider>
+        <VisitorProvider id={user?.id ?? null} accounts={hasAccounts()}>
+          {children}
+        </VisitorProvider>
         <OfflineHelp />
       </body>
     </html>

@@ -5,13 +5,32 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 /** Who is signed in, for the parts of a page that run in the browser. */
 const Visitor = createContext<string | null>(null);
+const Accounts = createContext(true);
 
-export const VisitorProvider = ({ id, children }: { id: string | null; children: ReactNode }) => (
-  <Visitor value={id}>{children}</Visitor>
+export const VisitorProvider = ({
+  id,
+  accounts,
+  children,
+}: {
+  id: string | null;
+  /** Whether this site lets anyone sign in at all. */
+  accounts: boolean;
+  children: ReactNode;
+}) => (
+  <Accounts value={accounts}>
+    <Visitor value={id}>{children}</Visitor>
+  </Accounts>
 );
 
 /** The visitor's own id, or null when nobody is signed in. */
 export const useVisitor = () => useContext(Visitor);
+
+export const StudioLink = () =>
+  useContext(Accounts) && (
+    <Link href="/studio" className="py-1 text-quiet underline-offset-4 hover:underline">
+      Studio
+    </Link>
+  );
 
 /** A link to the news, with the number of unread ones. It listens only while the tab is seen. */
 export function NewsLink() {
