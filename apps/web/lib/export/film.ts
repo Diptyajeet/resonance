@@ -3,6 +3,8 @@ import { loadForm } from '../load-form';
 import { openDarkroom } from './darkroom';
 
 export const FILM = { size: 1080, seconds: 10, rate: 30 };
+/** Fewer pictures a second than this are a row of stills, or an empty file. */
+const SLOWEST = 5;
 
 // WebM comes first. Edge on Windows says it can record MP4, then the whole tab crashes, even with
 // a plain 2D canvas. MP4 is for Safari versions that have nothing else.
@@ -43,13 +45,20 @@ export async function shootFilm(
     });
     recorder.start(1000);
     const began = performance.now();
+    let drawn = 0;
     for (let share = 0; share < 1;) {
       stop.throwIfAborted();
       if (document.hidden) throw new Error('Keep this tab in view while the video is made.');
       const now = await new Promise(requestAnimationFrame);
-      share = Math.min(1, Math.max(0, (now - began) / (FILM.seconds * 1000)));
+      const seconds = Math.max(0, now - began) / 1000;
+      // Known after two seconds, so nobody waits for a video that will be no good.
+      if (seconds > 2 && drawn < seconds * SLOWEST) {
+        throw new Error('This computer draws too slowly to record a video.');
+      }
+      share = Math.min(1, seconds / FILM.seconds);
       // Starts and ends in the same position, so that it can be repeated without a jump.
       room.draw(share, piece.moment, share * Math.PI * 2);
+      drawn += 1;
       onProgress(share);
     }
     recorder.stop();

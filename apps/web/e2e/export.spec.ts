@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { live, watchErrors } from './helpers';
+import { hasGraphicsCard, live, watchErrors } from './helpers';
 
 const save = async (page: Page, name: string) => {
   const [file] = await Promise.all([
@@ -20,15 +20,21 @@ test('a piece can be saved as a picture, a silent video and a 3D file', async ({
   const picture = await save(page, 'Picture');
   expect(picture.name).toBe('paper-lanterns.png');
   expect([picture.data.readUInt32BE(16), picture.data.readUInt32BE(20)]).toEqual([3840, 2160]);
+  writeFileSync(test.info().outputPath('picture.png'), picture.data);
   // A black picture of this size takes about 25 kB.
   expect(picture.data.length).toBeGreaterThan(300_000);
 
-  const video = await save(page, 'Video');
-  expect(video.name).toBe('paper-lanterns.webm');
-  // Every WebM file starts with this number. An audio track would name its codec.
-  expect(video.data.readUInt32BE(0)).toBe(0x1a45dfa3);
-  expect(video.data.includes('V_VP9')).toBe(true);
-  expect(video.data.includes('A_OPUS')).toBe(false);
+  if (await hasGraphicsCard(page)) {
+    const video = await save(page, 'Video');
+    expect(video.name).toBe('paper-lanterns.webm');
+    // Every WebM file starts with this number. An audio track would name its codec.
+    expect(video.data.readUInt32BE(0)).toBe(0x1a45dfa3);
+    expect(video.data.includes('V_VP9')).toBe(true);
+    expect(video.data.includes('A_OPUS')).toBe(false);
+  } else {
+    await page.getByRole('button', { name: 'Video', exact: true }).click();
+    await expect(page.getByText('This computer draws too slowly to record a video.')).toBeVisible();
+  }
 
   const model = await save(page, '3D file');
   expect(model.name).toBe('paper-lanterns.glb');
