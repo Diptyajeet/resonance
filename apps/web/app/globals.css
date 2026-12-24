@@ -93,3 +93,30 @@ main:has([data-stage='still']) .marker {
 .bar::-moz-progress-bar {
   background: var(--color-text);
 }
+
+/* Follows the music, so it must not lag behind it. */
+.steady::-webkit-progress-value {
+  transition: none;
+}
+
+@keyframes pulse {
+  14% {
+    transform: scale(2);
+  }
+}
+
+.pulse {
+  animation: pulse 1.4s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation-name: pulse-quietly;
+  }
+
+  @keyframes pulse-quietly {
+    14% {
+      opacity: 0.35;
+    }
+  }
+}

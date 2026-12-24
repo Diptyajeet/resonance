@@ -9,11 +9,15 @@ export type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
 export class Player {
   readonly element: HTMLAudioElement;
   private context?: AudioContext;
+  private connecting?: Promise<AudioContext>;
   private meter?: AudioWorkletNode;
   private ring?: Ring;
   private listeners = new Set<() => void>();
   private sleep?: ReturnType<typeof setTimeout>;
   private state: PlayerState = 'idle';
+  private gone = false;
+  /** How long the audio device stays on after a pause, in milliseconds. */
+  protected rest = 300;
 
   constructor(
     src: string,
@@ -46,12 +50,13 @@ export class Player {
     for (const listener of this.listeners) listener();
   }
 
-  private set(state: PlayerState) {
+  protected set(state: PlayerState) {
     if (state === this.state) return;
     this.state = state;
+    clearTimeout(this.sleep);
     if (state === 'paused') {
       // Let the last sound leave the speakers, then stop using the audio device.
-      this.sleep = setTimeout(() => void this.context?.suspend(), 300);
+      this.sleep = setTimeout(() => void this.context?.suspend(), this.rest);
     }
     this.notify();
   }
@@ -63,7 +68,7 @@ export class Player {
   }
 
   /** Time between the audio clock and the listener's ears, in seconds. */
-  private get delay(): number {
+  protected get delay(): number {
     const { context } = this;
     if (!context || this.state !== 'playing') return 0;
     // Some browsers have no estimate of the output delay.
@@ -86,14 +91,28 @@ export class Player {
     return this.ring?.read(this.heardAt());
   }
 
+  /** Whether this visitor may move through the music. */
+  get steerable(): boolean {
+    return true;
+  }
+
+  /** Turns the audio device on, which takes a moment the first time. */
+  protected async wake(): Promise<void> {
+    this.connecting ??= this.connect();
+    const context = await this.connecting;
+    if (this.gone) return void context.close();
+    this.context = context;
+    await context.resume();
+  }
+
   /** Call from a click or key press: browsers allow sound only after one. */
   async play(): Promise<void> {
     clearTimeout(this.sleep);
     if (this.state === 'error') this.element.load();
     this.set('loading');
     try {
-      this.context ??= await this.connect();
-      await this.context.resume();
+      await this.wake();
+      if (this.gone) return;
       if (this.element.ended || this.time() >= this.duration - 0.05) this.element.currentTime = 0;
       await this.element.play();
     } catch (error) {
@@ -146,6 +165,7 @@ export class Player {
   }
 
   dispose(): void {
+    this.gone = true;
     clearTimeout(this.sleep);
     this.listeners.clear();
     this.element.pause();

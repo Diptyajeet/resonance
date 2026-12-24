@@ -18,6 +18,8 @@ import {
 } from 'three/tsl';
 
 export const FLOOR = -1.16;
+/** For points of light so small that the floor's blur would tear them into grains. */
+export const NOT_MIRRORED = 1;
 
 /** How awake the room is, from 0 to 1. */
 type Light = ReturnType<typeof uniform<'float', number>>;
@@ -81,7 +83,12 @@ export function createFloor(light: Light, resolution: number, taps: number) {
     const plain = new THREE.MeshBasicNodeMaterial();
     plain.colorNode = stone;
     mesh.material = plain;
-    return { mesh, target: new THREE.Object3D(), dispose: () => plain.dispose() };
+    return {
+      mesh,
+      target: new THREE.Object3D(),
+      prepare: () => {},
+      dispose: () => plain.dispose(),
+    };
   }
   const mirror = reflector({ resolutionScale: resolution, bounces: false });
   mirror.target.rotateX(-Math.PI / 2);
@@ -111,6 +118,9 @@ export function createFloor(light: Light, resolution: number, taps: number) {
   return {
     mesh,
     target: mirror.target,
+    /** Tells the mirror's own camera what to leave out. */
+    prepare: (camera: THREE.Camera) =>
+      mirror.reflector.getVirtualCamera(camera).layers.disable(NOT_MIRRORED),
     dispose: () => {
       mirror.dispose();
       material.dispose();

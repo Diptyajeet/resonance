@@ -6,7 +6,7 @@ import { Component, useCallback, useEffect, useState, type ReactNode, type RefOb
 import type { Player } from '@/lib/player';
 import { useQuality, useQuietMotion } from '@/lib/settings';
 import { isQuality, roomForHigh, type Tier } from '@/lib/tiers';
-import type { Piece } from './scene';
+import type { Piece, SceneProps } from './scene';
 
 const Scene = dynamic(() => import('./scene'), { ssr: false });
 
@@ -30,6 +30,8 @@ interface StageProps {
   still: string;
   player?: Player;
   markers?: RefObject<(HTMLElement | null)[]>;
+  company?: SceneProps['company'];
+  names?: SceneProps['names'];
   /** Called once there is something to look at, live or still. */
   onShown?: () => void;
 }
@@ -41,7 +43,8 @@ export const firstTier = (): Tier =>
     : 'medium';
 
 /** A still picture first. The 3D view loads after the page's text and fades in over it. */
-export function Stage({ pieces, label, still, player, markers, onShown }: StageProps) {
+export function Stage(props: StageProps) {
+  const { pieces, label, still, player, markers, company, names, onShown } = props;
   const query = useSearchParams();
   const saved = useQuality();
   const quiet = useQuietMotion();
@@ -120,6 +123,8 @@ export function Stage({ pieces, label, still, player, markers, onShown }: StageP
               player={player}
               quiet={quiet}
               markers={markers}
+              company={company}
+              names={names}
               forceWebGL={query.get('renderer') === 'webgl'}
               continuous={query.has('measure')}
               onReady={onReady}

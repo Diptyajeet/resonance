@@ -17,6 +17,7 @@ import {
   type Material,
   type Wipe,
 } from '@/lib/materials';
+import { createLights } from '@/lib/lights';
 import { Motion, type Hand } from '@/lib/motion';
 import type { Player } from '@/lib/player';
 import { createPipeline, createRenderer } from '@/lib/render';
@@ -27,9 +28,11 @@ import {
   createMount,
   createPlinth,
   FLOOR,
+  NOT_MIRRORED,
   PLINTH,
 } from '@/lib/room';
 import { Governor, TIERS, type Tier } from '@/lib/tiers';
+import type { RoomConnection } from '@/lib/together/connection';
 import { listenToHand } from '@/lib/touch';
 
 export interface Piece {
@@ -54,6 +57,10 @@ export interface SceneProps {
   forceWebGL?: boolean;
   /** Draws every frame instead of only when something changes. For measuring speed. */
   continuous?: boolean;
+  /** People listening together, shown as small lights around the piece. */
+  company?: RoomConnection;
+  /** Elements to keep beside those lights, by person. */
+  names?: RefObject<Map<string, HTMLElement>>;
   /** Elements to keep on top of the first piece's features. */
   markers?: RefObject<(HTMLElement | null)[]>;
   onReady: (backend: string, gpuTime: number | null) => void;
@@ -143,6 +150,7 @@ function Sculpture(props: SculptureProps) {
       body: parts.body,
       form,
       hand: hand.current,
+      mayScrub: () => player.steerable,
       onChange: invalidate,
       onScrub: (moment, done) => {
         // The first touch starts the clock of a piece that has not been played yet.
@@ -209,6 +217,32 @@ function Sculpture(props: SculptureProps) {
   );
 }
 
+function Company(props: {
+  connection: RoomConnection;
+  names?: SceneProps['names'];
+  quiet: boolean;
+}) {
+  const { connection, names, quiet } = props;
+  const { camera, size, invalidate } = useThree();
+  const lights = useMemo(() => createLights(), []);
+  useEffect(() => () => lights.dispose(), [lights]);
+  useEffect(() => connection.subscribe(invalidate), [connection, invalidate]);
+  const spot = useMemo(() => new THREE.Vector3(), []);
+  useFrame((_, delta) => {
+    const { room } = connection.getSnapshot();
+    if (lights.step(Math.min(delta, 0.1), room, connection.pulses, camera, quiet)) invalidate();
+    names?.current.forEach((label, who) => {
+      const at = lights.placeOf(who);
+      if (!at) return;
+      spot.copy(at).project(camera);
+      const left = ((spot.x + 1) / 2) * size.width;
+      const top = ((1 - spot.y) / 2) * size.height;
+      label.style.transform = `translate(${left.toFixed(1)}px, ${top.toFixed(1)}px)`;
+    });
+  });
+  return <primitive object={lights.group} />;
+}
+
 function aim(
   camera: THREE.PerspectiveCamera,
   size: { width: number; height: number },
@@ -260,6 +294,10 @@ function Room(props: SceneProps & { shown: Shown }) {
     [renderer, scene, camera, tier],
   );
 
+  useLayoutEffect(() => {
+    camera.layers.enable(NOT_MIRRORED);
+    floor.prepare(camera);
+  }, [camera, floor]);
   useEffect(() => {
     scene.environment = environment;
     return () => {
@@ -338,6 +376,9 @@ function Room(props: SceneProps & { shown: Shown }) {
           wipe={wipe}
         />
       ))}
+      {props.company && (
+        <Company connection={props.company} names={props.names} quiet={props.quiet} />
+      )}
       {before && wipe && (
         <Sculpture
           key={`before ${before.piece.stage}`}

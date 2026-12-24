@@ -11,6 +11,8 @@ export interface TouchTarget {
   /** A light version of the form, used only to find what the pointer is on. */
   body: THREE.Mesh;
   form: Form;
+  /** Without this right, dragging always turns the piece. */
+  mayScrub: () => boolean;
   hand: Hand;
   onScrub: (moment: number, done: boolean) => void;
   onChange: () => void;
@@ -18,7 +20,7 @@ export interface TouchTarget {
 
 /** Dragging on the form moves through the music. Dragging beside it turns the piece. */
 export function listenToHand(target: TouchTarget): () => void {
-  const { canvas, camera, body, form, hand, onScrub, onChange } = target;
+  const { canvas, camera, body, form, hand, mayScrub, onScrub, onChange } = target;
   const ray = new THREE.Raycaster();
   const point = new THREE.Vector3();
   const pointer = new THREE.Vector2();
@@ -26,6 +28,7 @@ export function listenToHand(target: TouchTarget): () => void {
   let last = { x: 0, y: 0 };
 
   const momentUnder = (event: PointerEvent): number | null => {
+    if (!mayScrub()) return null;
     const box = canvas.getBoundingClientRect();
     pointer.set(
       ((event.clientX - box.left) / box.width) * 2 - 1,

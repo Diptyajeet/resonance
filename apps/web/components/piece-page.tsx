@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Member } from '@/server/auth';
 import type { Db } from '@/server/db';
-import { siteUrl } from '@/server/env';
+import { roomService, siteUrl } from '@/server/env';
 import { HOUSE } from '@/server/house';
 import { similarTo, type Sculpture } from '@/server/sculptures';
 import { collectionsOf, commentsOn, likesOf } from '@/server/social';
@@ -10,6 +10,7 @@ import { workOf } from '@/lib/visitor-works';
 import { CollectButton } from './collect-button';
 import { Comments } from './comments';
 import { EmbedCode } from './embed-code';
+import { ListenTogether } from './listen-together';
 import { ReportButton } from './report-button';
 import { SculptureView } from './sculpture-view';
 import { Toggle } from './toggle';
@@ -30,7 +31,8 @@ export async function PiecePage({
 }) {
   const { id, ownerId } = piece;
   const mine = ownerId === viewer?.id;
-  const open = piece.visibility === 'public' && !piece.removedAt;
+  const shared = piece.visibility !== 'private' && !piece.removedAt;
+  const open = shared && piece.visibility === 'public';
   const [work, likes, notes, shelves, similar] = await Promise.all([
     workOf(db, piece),
     likesOf(db, id, viewer),
@@ -65,6 +67,7 @@ export async function PiecePage({
                 words={LIKES}
               />
               {open && <CollectButton id={id} shelves={shelves} />}
+              {shared && roomService() && <ListenTogether id={id} />}
             </div>
             <ul className="flex flex-wrap gap-x-6 gap-y-1 text-quiet *:py-1">
               <li>
@@ -93,9 +96,7 @@ export async function PiecePage({
                 )
               )}
             </ul>
-            {piece.visibility !== 'private' && !piece.removedAt && (
-              <EmbedCode address={`${siteUrl()}/embed/${id}`} title={piece.title} />
-            )}
+            {shared && <EmbedCode address={`${siteUrl()}/embed/${id}`} title={piece.title} />}
           </section>
           <Comments id={id} ownerId={ownerId} notes={notes} />
         </div>
