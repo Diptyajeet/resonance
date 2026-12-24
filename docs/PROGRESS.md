@@ -1,30 +1,35 @@
 # Progress
 
-## Done: M1, sound to form
+## Done: M2, the instrument
 
-- Three synthesised tracks give three clearly different ribbons, and repeats are identical (tests in `packages/form/test`)
-- Analysis is tested against synthesised music with known tempo, key and sections
-- Style frame finished after a first version and four rounds. Pictures are in `docs/visual-log/m1`
-- Still pictures replace the 3D view while it loads, or if it fails
+- 24 original tracks, made in code, encoded and analysed
+- Four families: Ribbon in glass, Bloom in ink, Monolith in stone, Swarm in metal. Each track is given the one that suits it
+- Playing, dragging along the form or the time line, turning the piece, "Read the form"
+- Tiers: automatic, High, Medium, Low, Still picture. The choice is saved
+- Pages: `/`, `/works`, `/works/[slug]`, `/families`
+- Sync with the sound is measured over 10 minutes. See `BENCHMARKS.md`
 
-Critique by round:
+Critique by round. Pictures are in `docs/visual-log/m2`:
 
 | Round | Weakest points | Change |
 |---|---|---|
-| 0 | Looked like dark plastic, not grounded, chorus faced away | Light carried through the glass, lower floor, view turned to the chorus |
-| 1 | Coloured flares, milky, grey room, invisible pins | Two-layer glass, darker room, lit pins |
-| 2 | Flares still there, neon pink, light above the piece | Clamped thickness, softer glow, light moved behind |
-| 3 | Hard floor line, dotted edges, loops hid each other | Fading wall, FXAA, see-through inner layer |
+| 1 | Monolith like corrugated card, bloom like white plastic, swarm thin and off its foot, entrance no longer a ribbon | A groove for every four beats, darker lacquer and stone, larger blades, centred foot, new family scores |
+| 2 | Stone still ribbed, petal tips cut flat, burnt highlights | Coarser chips, pointed tips, duller metal |
+| 3 | Swell turned blades into fish, light on stone too weak, labels covered the piece on phones | Swell follows thickness, stronger light, shorter list |
 
-## Next: M2, the instrument
+## Done: M1, sound to form
 
-The owner asked to review the style frame before M2 starts.
+Analysis, the glass ribbon and the style frame, which the owner approved. Pictures are in `docs/visual-log/m1`.
 
-Playback, movement, scrubbing, the Bloom, Monolith and Swarm families, "Read the form", automatic tiers, and the other 21 seed tracks.
+## Next: M3, the backend
+
+Accounts, uploads, storage and the analysis queue, as the brief describes. Read `DECISIONS.md` and `ARCHITECTURE.md` first.
 
 ## Known problems
 
-- CI has never run
+- CI has never run, and the site has never been deployed
+- Phones, Safari, Firefox and graphics cards of their own are untested
 - Accuracy on real recordings is unknown
-- Slow Glass: the join between its two middle sections is found, but the first change is about 5 s late, and one extra join appears
-- On a phone, the three studies are small. They need their own layout
+- Section joins are sometimes wrong. Cathedral Tide and Night Ferry get more sections than were composed, Basalt fewer
+- On a phone, the four pieces on `/families` are small
+- `SECURITY.md` and `STUDY_GUIDE.md` are not written yet

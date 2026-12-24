@@ -1,6 +1,8 @@
 # Graphics
 
-## Glass (`apps/web/lib/glass.ts`)
+All materials are in `apps/web/lib/materials.ts`. They share the values in `lib/live.ts`.
+
+## Glass
 
 One geometry is drawn twice.
 
@@ -19,17 +21,26 @@ Interpolated values are clamped. With anti-aliasing, thickness can fall below ze
 
 Soft bloom, tone mapping, then FXAA.
 
+## Other materials
+
+- **Stone:** dark rock with thin veins, which lie where a noise field crosses zero. The track's colour lives in the veins
+- **Ink:** black lacquer. Colour shows where the surface turns away
+- **Metal:** brushed, coloured in the metal as anodising does
+
 ## Tiers (`apps/web/lib/tiers.ts`)
 
 | | High | Medium | Low |
 |---|---|---|---|
 | Pixel ratio, at most | 2 | 1.5 | 1 |
-| Reflection size | 60% | 35% | 20% |
-| Reflection samples | 24 | 14 | 8 |
-| Multisampling | 4x | 4x | off |
-| Bloom | yes | yes | no |
+| Mirror floor | 60% size, 24 samples | 35% size, 14 samples | none |
+| Multisampling | 4x | 4x | the browser's own |
+| Bloom and FXAA | yes | yes | no |
 
-`?tier=low` and `?renderer=webgl` select these by hand. Automatic choice comes in M2.
+The fifth choice, "Still picture", never starts 3D.
+
+**Automatic choice:** small touch screens start at Low, everything else at Medium. With WebGPU, one timed frame decides if High is possible. If more than 40% of 90 frames take longer than 24 ms, the view steps down. It never steps up while running, because browsers hide spare time behind the screen's refresh rate.
+
+`?tier=low` and `?renderer=webgl` select these by hand.
 
 ## Checked with this renderer (three 0.188)
 
