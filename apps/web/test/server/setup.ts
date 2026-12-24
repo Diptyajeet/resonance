@@ -136,7 +136,7 @@ export async function finishedPiece(
   });
   await db
     .update(sculpture)
-    .set({ analysisId, family: 'bloom', visibility })
+    .set({ analysisId, family: 'bloom', fingerprint: data.fingerprint, visibility })
     .where(eq(sculpture.id, ids.sculptureId));
   await db.update(job).set({ state: 'done' }).where(eq(job.id, ids.jobId));
   return ids.sculptureId;

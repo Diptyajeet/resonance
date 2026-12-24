@@ -95,7 +95,7 @@ describe('access', () => {
           if (closed)
             await db.update(user).set({ suspendedAt: new Date() }).where(eq(user.id, ownerId));
           const standing = measured && !removed && !closed;
-          const listed = (await listPublic(db, 1000)).some((piece) => piece.id === id);
+          const listed = (await listPublic(db, { most: 1000 })).some((piece) => piece.id === id);
           const opens = await findSculpture(db, id, { id: other.id }).then(
             () => true,
             () => false,

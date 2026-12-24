@@ -1,7 +1,19 @@
 import 'server-only';
 import { eq } from 'drizzle-orm';
 import { getDb, type Db } from './db';
-import { analysis, sculpture, track, upload, user } from './schema';
+import {
+  analysis,
+  collection,
+  collectionItem,
+  comment,
+  follow,
+  like,
+  notification,
+  sculpture,
+  track,
+  upload,
+  user,
+} from './schema';
 import { storage } from './storage';
 
 /** Called before an account is deleted. Its rows go with it; files are ours to remove. */
@@ -35,8 +47,40 @@ export async function exportOf(db: Db, ownerId: string) {
     .innerJoin(track, eq(track.id, sculpture.trackId))
     .leftJoin(analysis, eq(analysis.id, sculpture.analysisId))
     .where(eq(sculpture.ownerId, ownerId));
+  const [likes, follows, comments, collections, items, news] = await Promise.all([
+    db.select().from(like).where(eq(like.userId, ownerId)),
+    db.select().from(follow).where(eq(follow.userId, ownerId)),
+    db.select().from(comment).where(eq(comment.userId, ownerId)),
+    db.select().from(collection).where(eq(collection.ownerId, ownerId)),
+    db
+      .select({ collectionId: collectionItem.collectionId, piece: collectionItem.sculptureId })
+      .from(collectionItem)
+      .innerJoin(collection, eq(collection.id, collectionItem.collectionId))
+      .where(eq(collection.ownerId, ownerId)),
+    db.select().from(notification).where(eq(notification.userId, ownerId)),
+  ]);
   return {
     profile,
+    // Other people's pieces and names are given by id, because they are not this person's data.
+    likes: likes.map(({ sculptureId, createdAt }) => ({ sculptureId, createdAt })),
+    follows: follows.map(({ personId, createdAt }) => ({ personId, createdAt })),
+    comments: comments.map(({ sculptureId, moment, text, createdAt }) => ({
+      sculptureId,
+      moment,
+      text,
+      createdAt,
+    })),
+    collections: collections.map(({ id, title, open, createdAt }) => ({
+      title,
+      open,
+      createdAt,
+      pieces: items.filter((item) => item.collectionId === id).map(({ piece }) => piece),
+    })),
+    notifications: news.map(({ kind, sculptureId, createdAt }) => ({
+      kind,
+      sculptureId,
+      createdAt,
+    })),
     sculptures: await Promise.all(
       pieces.map(async ({ sculpture: piece, track: file, analysis: found }) => ({
         id: piece.id,

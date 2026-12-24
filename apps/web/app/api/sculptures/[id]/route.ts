@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { settle } from '@/server/gallery';
 import { route } from '@/server/http';
 import { FAMILIES, MATERIALS, VISIBILITIES } from '@/server/schema';
 import { change, destroy } from '@/server/sculptures';
@@ -19,7 +20,10 @@ export const PATCH = route(
       visibility: z.enum(VISIBILITIES).optional(),
     }),
   },
-  ({ db, user, params, body }) => change(db, params.id!, user.id, body),
+  async ({ db, user, params, body }) => {
+    await change(db, params.id!, user.id, body);
+    await settle(db, params.id!);
+  },
 );
 
 export const DELETE = route({ who: 'member' }, ({ db, user, params }) =>

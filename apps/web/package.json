@@ -11,10 +11,12 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "fill:gallery": "tsx --tsconfig scripts/tsconfig.json scripts/fill-gallery.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-pgvector": "^0.2.0",
     "@fontsource-variable/hanken-grotesk": "^5",
     "@react-three/fiber": "^9.8.2",
     "@resonance/form": "workspace:*",
@@ -26,6 +28,7 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
     "three": "^0.188.0",
     "zod": "^4.6.7"
   },
@@ -41,6 +44,7 @@
     "fast-check": "^5.0.1",
     "server-only": "^0.0.1",
     "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
     "vitest": "^5.1.2"
   }
 }

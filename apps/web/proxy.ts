@@ -21,7 +21,8 @@ export function proxy(request: NextRequest) {
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
-    "frame-ancestors 'none'",
+    // Only the player made for it may be shown inside other websites.
+    `frame-ancestors ${request.nextUrl.pathname.startsWith('/embed/') ? '*' : "'none'"}`,
   ].join('; ');
   const headers = new Headers(request.headers);
   // Next.js reads the nonce from here and puts it on its own scripts.

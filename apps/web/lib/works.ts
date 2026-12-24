@@ -17,8 +17,8 @@ export interface Work {
   /** Addresses of the analysis and the sound. */
   analysis: string;
   audio: string;
-  /** Visitors' pieces have no still picture yet. */
-  still: string | null;
+  /** The name of a picture in public/stills, or the address of a square one. */
+  still: string;
   duration: number;
   /** Null when the pulse is unclear. */
   tempo: number | null;
@@ -46,30 +46,45 @@ export function workFrom(analysis: Analysis, given: Given): Work {
   };
 }
 
-function read(file: string): Work {
+interface SeedTrack {
+  slug: string;
+  title: string;
+  family: Family;
+  analysis: Analysis;
+}
+
+/** The tracks that come with the site. Read from the disk each time, because they are large. */
+export const seedTracks = (): SeedTrack[] =>
+  readdirSync(FOLDER)
+    .filter((file) => file.endsWith('.json'))
+    .map(readTrack);
+
+function readTrack(file: string): SeedTrack {
   const { title, analysis } = JSON.parse(readFileSync(join(FOLDER, file), 'utf8')) as {
     title: string;
     analysis: Analysis;
   };
-  const slug = file.replace('.json', '');
-  return workFrom(analysis, {
+  return { slug: file.replace('.json', ''), title, family: chooseFamily(analysis), analysis };
+}
+
+/** A seed track as a page shows it. Its files are part of the site. */
+export const workFromSeed = ({ slug, title, family, analysis }: SeedTrack): Work =>
+  workFrom(analysis, {
     slug,
     title,
-    family: chooseFamily(analysis),
+    family,
     material: null,
-    analysis: `/tracks/${file}`,
+    analysis: `/tracks/${slug}.json`,
     audio: `/tracks/${slug}.mp3`,
     still: slug,
   });
-}
 
 let works: Work[] | undefined;
 
 /** Every seed track, by title. Read from the disk once. */
 export function allWorks(): Work[] {
-  works ??= readdirSync(FOLDER)
-    .filter((file) => file.endsWith('.json'))
-    .map(read)
+  works ??= seedTracks()
+    .map(workFromSeed)
     .sort((a, b) => a.title.localeCompare(b.title));
   return works;
 }

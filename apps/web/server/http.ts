@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { currentUser, isAdmin, type Member } from './auth';
 import { getDb, type Db } from './db';
-import { secret, siteUrl, workerToken } from './env';
+import { cronSecret, secret, siteUrl, workerToken } from './env';
 import { throttle } from './schema';
 
 /** A refusal that the visitor may read. Anything else becomes a plain "went wrong". */
@@ -29,7 +29,7 @@ interface Context<User, Body> {
   body: Body;
 }
 
-type Who = 'anyone' | 'member' | 'admin' | 'worker';
+type Who = 'anyone' | 'member' | 'admin' | 'worker' | 'cron';
 type UserFor<W extends Who> = W extends 'member' | 'admin'
   ? Member
   : W extends 'anyone'
@@ -65,8 +65,8 @@ export function route<W extends Who, S extends z.ZodType = z.ZodUndefined>(
     try {
       const db = await getDb();
       let user: Member | null = null;
-      if (rules.who === 'worker') {
-        const token = workerToken();
+      if (rules.who === 'worker' || rules.who === 'cron') {
+        const token = rules.who === 'worker' ? workerToken() : cronSecret();
         const given = request.headers.get('authorization') ?? '';
         if (!token || !sameText(given, `Bearer ${token}`)) throw new Refusal(401, 'Not allowed.');
       } else {

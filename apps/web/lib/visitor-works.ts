@@ -1,9 +1,11 @@
 import 'server-only';
 import type { Db } from '@/server/db';
+import { HOUSE } from '@/server/house';
 import { analysisOf, type Sculpture } from '@/server/sculptures';
+import { analysisPath, audioPath, pictureOf } from './paths';
 import { workFrom, type Work } from './works';
 
-/** A visitor's piece in the same shape as the seed works, so both use the same view. */
+/** Any piece in the shape that the sculpture view uses. */
 export async function workOf(db: Db, piece: Sculpture): Promise<Work> {
   const { id, title, family, material } = piece;
   return workFrom(await analysisOf(db, piece), {
@@ -11,8 +13,8 @@ export async function workOf(db: Db, piece: Sculpture): Promise<Work> {
     title,
     family: family!,
     material,
-    analysis: `/api/sculptures/${id}/analysis`,
-    audio: `/api/sculptures/${id}/audio`,
-    still: null,
+    analysis: analysisPath(piece),
+    audio: audioPath(piece),
+    still: piece.ownerId === HOUSE ? id : pictureOf(piece),
   });
 }

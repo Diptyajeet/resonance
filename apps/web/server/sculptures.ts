@@ -1,8 +1,23 @@
 import 'server-only';
 import type { Analysis } from '@resonance/shared';
-import { and, desc, eq, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { reasonFor } from '@/lib/alike';
 import type { Db } from './db';
 import { notFound, Refusal } from './http';
+import { SEED_KEY } from './house';
 import { analysis, job, sculpture, track, user } from './schema';
 import { storage } from './storage';
 
@@ -15,8 +30,11 @@ const standing = and(
   isNull(user.suspendedAt),
 );
 
+/** What every list, search, similarity and the gallery may contain. */
+export const listed = and(standing, eq(sculpture.visibility, 'public'))!;
+
 /** The one rule for who may open a sculpture. Every way to reach a piece uses it. */
-const visibleTo = (viewer: Viewer, admin: boolean): SQL =>
+export const visibleTo = (viewer: Viewer, admin: boolean): SQL =>
   or(
     viewer ? eq(sculpture.ownerId, viewer.id) : undefined,
     // Admins decide about reported pieces, but have no business with private ones.
@@ -34,6 +52,8 @@ const fields = {
   visibility: sculpture.visibility,
   removedAt: sculpture.removedAt,
   plays: sculpture.plays,
+  x: sculpture.x,
+  y: sculpture.y,
   createdAt: sculpture.createdAt,
   trackId: sculpture.trackId,
   analysisId: sculpture.analysisId,
@@ -57,11 +77,86 @@ export async function findOwn(db: Db, id: string, ownerId: string): Promise<Scul
   return found;
 }
 
-export const listPublic = (db: Db, most = 60): Promise<Sculpture[]> =>
+export const SORTS = ['new', 'title', 'plays'] as const;
+
+export interface Search {
+  /** Part of a title or of a maker's name. */
+  text?: string;
+  family?: Sculpture['family'];
+  ownerId?: string;
+  sort?: (typeof SORTS)[number];
+  most?: number;
+  skip?: number;
+}
+
+const matching = ({ text, family, ownerId }: Search) => {
+  // In a LIKE pattern these three characters have a meaning of their own.
+  const pattern = text && `%${text.replace(/[\\%_]/g, '\\$&')}%`;
+  return and(
+    listed,
+    pattern ? or(ilike(sculpture.title, pattern), ilike(user.name, pattern)) : undefined,
+    family ? eq(sculpture.family, family) : undefined,
+    ownerId ? eq(sculpture.ownerId, ownerId) : undefined,
+  );
+};
+
+export const listPublic = (db: Db, search: Search = {}): Promise<Sculpture[]> =>
   source(db)
-    .where(and(standing, eq(sculpture.visibility, 'public')))
-    .orderBy(desc(sculpture.createdAt))
+    .where(matching(search))
+    .orderBy(
+      search.sort === 'title'
+        ? asc(sql`lower(${sculpture.title})`)
+        : desc(search.sort === 'plays' ? sculpture.plays : sculpture.createdAt),
+      asc(sculpture.id),
+    )
+    .limit(search.most ?? 60)
+    .offset(search.skip ?? 0);
+
+export async function countPublic(db: Db, search: Search = {}): Promise<number> {
+  const [found] = await db
+    .select({ pieces: count() })
+    .from(sculpture)
+    .innerJoin(user, eq(user.id, sculpture.ownerId))
+    .where(matching(search));
+  return found!.pieces;
+}
+
+const traits = {
+  tempo: sql<number>`(${analysis.data}->'rhythm'->>'tempo')::real`,
+  tempoClear: sql<boolean>`(${analysis.data}->'rhythm'->>'clear')::boolean`,
+  key: sql<string>`${analysis.data}->'harmony'->'key'->>'label'`,
+  keyClear: sql<boolean>`(${analysis.data}->'harmony'->'key'->>'clear')::boolean`,
+  brightness: sql<number>`(${analysis.data}->'timbre'->>'brightness')::real`,
+  roughness: sql<number>`(${analysis.data}->'timbre'->>'roughness')::real`,
+  percussive: sql<number>`(${analysis.data}->'stems'->>'percussive')::real`,
+};
+
+/** The public pieces that sound most like this one, each with the reason. */
+export async function similarTo(db: Db, piece: Sculpture, most = 4) {
+  const near = await db
+    .select({ ...fields, traits })
+    .from(sculpture)
+    .innerJoin(user, eq(user.id, sculpture.ownerId))
+    .innerJoin(analysis, eq(analysis.id, sculpture.analysisId))
+    .where(and(listed, isNotNull(sculpture.fingerprint), ne(sculpture.id, piece.id)))
+    .orderBy(
+      sql`${sculpture.fingerprint} <=> (select self.fingerprint from ${sculpture} as self where self.id = ${piece.id})`,
+      asc(sculpture.id),
+    )
     .limit(most);
+  const [own] = await db
+    .select({ traits })
+    .from(analysis)
+    .where(eq(analysis.id, piece.analysisId!));
+  const heard = (row: NonNullable<typeof own>['traits']) => ({
+    ...row,
+    tempo: row.tempoClear ? row.tempo : null,
+  });
+  return near.map(({ traits: theirs, ...found }) => ({
+    piece: found as Sculpture,
+    reason: reasonFor(heard(own!.traits), heard(theirs)),
+  }));
+}
 
 /** Everything a person has, with how far its analysis is. */
 export const listOwn = (db: Db, ownerId: string) =>
@@ -86,6 +181,7 @@ export async function analysisOf(db: Db, { analysisId }: Sculpture): Promise<Ana
 
 export async function audioLink(db: Db, { trackId }: Sculpture): Promise<string> {
   const [file] = await db.select().from(track).where(eq(track.id, trackId));
+  if (file!.storageKey.startsWith(SEED_KEY)) return `/tracks/${file!.fileName}`;
   return storage().readLink(file!.storageKey, file!.type!);
 }
 

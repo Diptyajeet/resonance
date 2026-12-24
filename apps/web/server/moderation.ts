@@ -1,12 +1,18 @@
 import 'server-only';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import { newId, type Db } from './db';
 import { siteUrl } from './env';
 import { notFound } from './http';
 import { sendMail } from './mail';
-import { job, report, sculpture, takedown, track, user } from './schema';
+import { comment, job, report, REPORT_REASONS, sculpture, takedown, track, user } from './schema';
 
 export const STRIKES = 3;
+
+export const reportShape = z.object({
+  reason: z.enum(REPORT_REASONS),
+  details: z.string().trim().max(1000, 'Use 1,000 characters or fewer.'),
+});
 
 export interface Request {
   link: string;
@@ -53,9 +59,11 @@ export const openReports = (db: Db) =>
       createdAt: report.createdAt,
       sculptureId: report.sculptureId,
       title: sculpture.title,
+      comment: comment.text,
     })
     .from(report)
     .innerJoin(sculpture, eq(sculpture.id, report.sculptureId))
+    .leftJoin(comment, eq(comment.id, report.commentId))
     .where(isNull(report.closedAt))
     .orderBy(report.createdAt);
 
@@ -105,4 +113,11 @@ export async function decide(db: Db, id: string, decision: 'accepted' | 'refused
         : `After ${STRIKES} accepted requests an account is closed to new tracks. Yours has ${owner.strikes}.`
     }\n\nIf you think this is a mistake, answer the message or write to us through ${siteUrl()}/takedown.`,
   });
+}
+
+/** Deletes the comment that a report is about. The report goes with it. */
+export async function removeReported(db: Db, reportId: string): Promise<void> {
+  const [found] = await db.select().from(report).where(eq(report.id, reportId));
+  if (!found?.commentId) throw notFound();
+  await db.delete(comment).where(eq(comment.id, found.commentId));
 }

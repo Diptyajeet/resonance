@@ -3,6 +3,7 @@ import { chooseFamily } from '@resonance/form';
 import type { Analysis } from '@resonance/shared';
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import { newId, type Db } from './db';
+import { notify } from './notifications';
 import { analysis, job, jobAttempt, sculpture, track } from './schema';
 
 /** A worker that stays silent this long has lost the job. It reports three times as often. */
@@ -119,10 +120,17 @@ async function complete(tx: Db, jobId: string, attemptId: string, id: string, da
     .where(held(jobId, attemptId))
     .returning({ trackId: job.trackId });
   if (!done) return false;
-  await tx
+  const [piece] = await tx
     .update(sculpture)
-    .set({ analysisId: id, family: chooseFamily(data), updatedAt: sql`now()` })
-    .where(eq(sculpture.trackId, done.trackId));
+    .set({
+      analysisId: id,
+      family: chooseFamily(data),
+      fingerprint: data.fingerprint,
+      updatedAt: sql`now()`,
+    })
+    .where(eq(sculpture.trackId, done.trackId))
+    .returning({ id: sculpture.id, ownerId: sculpture.ownerId });
+  if (piece) await notify(tx, piece.ownerId, piece.ownerId, 'ready', piece.id);
   await tx
     .update(jobAttempt)
     .set({ outcome: 'done', endedAt: sql`now()` })

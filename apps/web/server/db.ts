@@ -14,10 +14,11 @@ const migrationsFolder = join(process.cwd(), 'drizzle');
 /** Postgres inside this process. Pass no folder to keep it in memory, as the tests do. */
 export async function openLocal(folder?: string): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite');
+  const { vector } = await import('@electric-sql/pglite-pgvector');
   const { drizzle } = await import('drizzle-orm/pglite');
   const { migrate } = await import('drizzle-orm/pglite/migrator');
   if (folder) mkdirSync(folder, { recursive: true });
-  const db = drizzle(new PGlite(folder), { schema });
+  const db = drizzle(await PGlite.create({ dataDir: folder, extensions: { vector } }), { schema });
   await migrate(db, { migrationsFolder });
   return db;
 }
@@ -32,10 +33,16 @@ export async function openServer(connectionString: string, max = 5): Promise<Db>
 // a local database allows only one opener.
 const store = globalThis as { resonanceDb?: Promise<Db> };
 
-export const getDb = (): Promise<Db> =>
-  (store.resonanceDb ??= isLocal()
-    ? openLocal(join(dataFolder(), 'db'))
-    : openServer(required('DATABASE_URL')));
+async function open(): Promise<Db> {
+  const db = isLocal()
+    ? await openLocal(join(dataFolder(), 'db'))
+    : await openServer(required('DATABASE_URL'));
+  const { addSeedWorks } = await import('./seed');
+  await addSeedWorks(db);
+  return db;
+}
+
+export const getDb = (): Promise<Db> => (store.resonanceDb ??= open());
 
 /** 96 random bits, safe in links. */
 export const newId = () => randomBytes(12).toString('base64url');

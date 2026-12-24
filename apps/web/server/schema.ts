@@ -2,15 +2,27 @@ import type { Analysis } from '@resonance/shared';
 import {
   bigint,
   boolean,
+  customType,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
   uniqueIndex,
+  vector,
 } from 'drizzle-orm/pg-core';
+
+/** Numbers in a fingerprint. The audio service decides what they mean. */
+export const FINGERPRINT = 40;
+
+const bytes = customType<{ data: Uint8Array }>({
+  dataType: () => 'bytea',
+  // Postgres drivers want a Buffer. PGlite takes one as well.
+  toDriver: (value) => Buffer.from(value),
+});
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
 const created = () => time('created_at').notNull().defaultNow();
@@ -164,12 +176,21 @@ export const sculpture = pgTable(
     removedAt: time('removed_at'),
     /** Times someone else pressed play, at most once an hour for each visitor. */
     plays: integer('plays').notNull().default(0),
+    /** Copied from the analysis, for comparing pieces. */
+    fingerprint: vector('fingerprint', { dimensions: FINGERPRINT }),
+    /** Where it stands in the gallery. Only public pieces have a place. */
+    x: real('x'),
+    y: real('y'),
+    /** Where it was first placed. It never stands far from here. */
+    homeX: real('home_x'),
+    homeY: real('home_y'),
     createdAt: created(),
     updatedAt: updated(),
   },
   (t) => [
     index('sculpture_owner').on(t.ownerId, t.createdAt),
     index('sculpture_public').on(t.visibility, t.createdAt),
+    index('sculpture_place').on(t.x, t.y),
   ],
 );
 
@@ -222,6 +243,102 @@ export const jobAttempt = pgTable(
   (t) => [index('attempt_job').on(t.jobId)],
 );
 
+const pieceId = () =>
+  text('sculpture_id')
+    .notNull()
+    .references(() => sculpture.id, { onDelete: 'cascade' });
+
+/** What a piece looks like, made once and kept until its family or material changes. */
+export const look = pgTable('look', {
+  sculptureId: pieceId().primaryKey(),
+  family: text('family', { enum: FAMILIES }).notNull(),
+  /** The packed form for the gallery. See packages/form/src/distant.ts. */
+  form: bytes('form').notNull(),
+  /** Which material the picture shows. */
+  material: text('material', { enum: MATERIALS }),
+  still: bytes('still'),
+});
+
+export const like = pgTable(
+  'like',
+  { userId: userId(), sculptureId: pieceId(), createdAt: created() },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.sculptureId] }),
+    index('like_sculpture').on(t.sculptureId),
+  ],
+);
+
+export const follow = pgTable(
+  'follow',
+  {
+    userId: userId(),
+    /** The person being followed. */
+    personId: text('person_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: created(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.personId] }), index('follow_person').on(t.personId)],
+);
+
+/** Said about one moment of a track. */
+export const comment = pgTable(
+  'comment',
+  {
+    id: text('id').primaryKey(),
+    sculptureId: pieceId(),
+    userId: userId(),
+    /** Seconds from the start. */
+    moment: real('moment').notNull(),
+    text: text('text').notNull(),
+    createdAt: created(),
+  },
+  (t) => [index('comment_sculpture').on(t.sculptureId, t.moment)],
+);
+
+export const collection = pgTable(
+  'collection',
+  {
+    id: text('id').primaryKey(),
+    ownerId: owner(),
+    title: text('title').notNull(),
+    open: boolean('open').notNull().default(true),
+    createdAt: created(),
+  },
+  (t) => [index('collection_owner').on(t.ownerId, t.createdAt)],
+);
+
+export const collectionItem = pgTable(
+  'collection_item',
+  {
+    collectionId: text('collection_id')
+      .notNull()
+      .references(() => collection.id, { onDelete: 'cascade' }),
+    sculptureId: pieceId(),
+    createdAt: created(),
+  },
+  (t) => [primaryKey({ columns: [t.collectionId, t.sculptureId] })],
+);
+
+export const NEWS = ['ready', 'published', 'like', 'follow', 'comment'] as const;
+
+export const notification = pgTable(
+  'notification',
+  {
+    id: text('id').primaryKey(),
+    userId: userId(),
+    /** Who did it. */
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: NEWS }).notNull(),
+    sculptureId: text('sculpture_id').references(() => sculpture.id, { onDelete: 'cascade' }),
+    createdAt: created(),
+    seenAt: time('seen_at'),
+  },
+  (t) => [index('notification_user').on(t.userId, t.createdAt)],
+);
+
 export const REPORT_REASONS = ['copyright', 'offensive', 'spam', 'other'] as const;
 
 export const report = pgTable('report', {
@@ -231,6 +348,8 @@ export const report = pgTable('report', {
     .references(() => sculpture.id, { onDelete: 'cascade' }),
   reason: text('reason', { enum: REPORT_REASONS }).notNull(),
   details: text('details').notNull(),
+  /** Set when the report is about a comment on the piece. */
+  commentId: text('comment_id').references(() => comment.id, { onDelete: 'cascade' }),
   createdAt: created(),
   closedAt: time('closed_at'),
 });

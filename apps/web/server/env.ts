@@ -34,6 +34,7 @@ export function required(name: string): string {
 
 export const secret = () => (isLocal() ? localSecret() : required('AUTH_SECRET'));
 export const workerToken = () => value('WORKER_TOKEN');
+export const cronSecret = () => value('CRON_SECRET');
 export const adminEmails = () =>
   (value('ADMIN_EMAILS') ?? '')
     .split(',')
