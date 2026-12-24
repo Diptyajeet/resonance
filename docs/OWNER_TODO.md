@@ -14,7 +14,7 @@ $env:ADMIN_EMAILS = "you@example.com"; pnpm dev
 
 None of this has been tried. Each account is yours to make. Check the current prices first: the audio worker has to run all the time, which free plans often do not allow.
 
-1. **GitHub:** create a repository and push. The workflow in `.github/workflows/ci.yml` then runs for the first time, so check that run.
+1. **GitHub:** done. The code is at <https://github.com/Diptyajeet/resonance>, and `.github/workflows/ci.yml` tests every push.
 2. **Postgres**, for example Neon: create a database and copy its address to `DATABASE_URL`. Then create the tables with `pnpm --filter @resonance/web db:migrate`, with `DATABASE_URL` set. This also switches on the `vector` extension, which the host has to offer. Neon does.
 3. **Cloudflare R2:** create a private bucket and an access key for that bucket only. Fill in the four `R2_` variables. Browsers send files straight to it, so give the bucket this CORS rule, with your own address:
 
@@ -58,7 +58,6 @@ None of this has been tried. Each account is yours to make. Check the current pr
 
 ## Things only you can decide or give
 
-- A licence for the code. Without one, nobody else may use it
 - The live link, for the first lines of `README.md`
 - A contact address for takedowns, if the law where you live asks for one
 
