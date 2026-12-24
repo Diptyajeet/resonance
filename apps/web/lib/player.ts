@@ -2,6 +2,16 @@ import { FIELDS, Ring, ringBytes, SLOTS, type Reading } from './ring';
 
 export type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
 
+/** After the next picture, or soon if the tab draws none. */
+const drawn = () =>
+  new Promise<void>((done) => {
+    const late = setTimeout(done, 100);
+    requestAnimationFrame(() => {
+      clearTimeout(late);
+      setTimeout(done);
+    });
+  });
+
 /**
  * Plays one track. Its clock is the audio clock: everything drawn reads `time()` and nothing
  * keeps a count of its own.
@@ -111,8 +121,12 @@ export class Player {
     if (this.state === 'error') this.element.load();
     this.set('loading');
     try {
-      await this.wake();
+      // Opening the sound device can block for a third of a second. The button answers first.
+      if (!this.connecting) await drawn();
       if (this.gone) return;
+      await this.wake();
+      // It may have been paused meanwhile.
+      if (this.gone || this.state === 'paused') return;
       if (this.element.ended || this.time() >= this.duration - 0.05) this.element.currentTime = 0;
       await this.element.play();
     } catch (error) {

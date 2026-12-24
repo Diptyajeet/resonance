@@ -21,17 +21,9 @@ import { createLights } from '@/lib/lights';
 import { Motion, type Hand } from '@/lib/motion';
 import type { Player } from '@/lib/player';
 import { createPipeline, createRenderer } from '@/lib/render';
-import {
-  createBackdrop,
-  createEnvironment,
-  createFloor,
-  createMount,
-  createPlinth,
-  FLOOR,
-  NOT_MIRRORED,
-  PLINTH,
-} from '@/lib/room';
+import { createBackdrop, createEnvironment, createFloor, NOT_MIRRORED } from '@/lib/room';
 import { Governor, TIERS, type Tier } from '@/lib/tiers';
+import { aim, GAP, standOf } from '@/lib/stand';
 import type { RoomConnection } from '@/lib/together/connection';
 import { listenToHand } from '@/lib/touch';
 
@@ -57,6 +49,8 @@ export interface SceneProps {
   forceWebGL?: boolean;
   /** Draws every frame instead of only when something changes. For measuring speed. */
   continuous?: boolean;
+  /** Out of sight. Nothing is drawn, and the picture is up to date again on return. */
+  paused?: boolean;
   /** People listening together, shown as small lights around the piece. */
   company?: RoomConnection;
   /** Elements to keep beside those lights, by person. */
@@ -67,29 +61,6 @@ export interface SceneProps {
   onSlow?: (tier: Tier) => void;
   onLost: () => void;
   onFail: (reason: unknown) => void;
-}
-
-const GAP = 2.05;
-
-/** Where the pin meets the piece: the lowest point close to its centre of weight. */
-function restingPoint(form: Form): THREE.Vector3 {
-  const { positions } = form.levels[1];
-  const rest = new THREE.Vector3(0, Infinity, 0);
-  for (const reach of [0.3, 0.55, 1.1]) {
-    for (let i = 0; i < positions.length; i += 3) {
-      const near = Math.hypot(positions[i]!, positions[i + 2]!) < reach;
-      if (near && positions[i + 1]! < rest.y) rest.fromArray(positions, i);
-    }
-    if (rest.y < 0) break;
-  }
-  return rest;
-}
-
-function lowest(form: Form): number {
-  const { positions } = form.levels[1];
-  let low = 0;
-  for (let i = 1; i < positions.length; i += 3) low = Math.min(low, positions[i]!);
-  return low;
 }
 
 interface SculptureProps {
@@ -114,15 +85,13 @@ function Sculpture(props: SculptureProps) {
     const live = createLive();
     const materials = createMaterial(materialOf(form.family, piece.material), live);
     if (wipe) for (const material of materials) wipeMaterial(material, wipe, !!leaving);
-    const mount = form.stand === 'pin' ? createMount(restingPoint(form)) : createPlinth();
     return {
       live,
       motion: new Motion(form, piece, live, quiet, player),
       geometry: toGeometry(form.levels[0]),
       body: new THREE.Mesh(toGeometry(form.levels[1])),
       materials,
-      mount,
-      height: form.stand === 'pin' ? 0 : FLOOR + PLINTH - lowest(form),
+      ...standOf(form),
     };
   }, [form, piece, quiet, player, wipe, leaving]);
 
@@ -243,23 +212,6 @@ function Company(props: {
   return <primitive object={lights.group} />;
 }
 
-function aim(
-  camera: THREE.PerspectiveCamera,
-  size: { width: number; height: number },
-  count: number,
-  tilt: number,
-) {
-  const aspect = size.width / size.height;
-  const wide = count > 1 ? count * GAP : 2.5;
-  const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const distance = Math.max(2.7 / (2 * half), wide / (2 * half * aspect)) + 0.4;
-  const rise = Math.atan2(0.78, distance) + tilt;
-  // Never below the floor.
-  const height = Math.max(FLOOR + 0.12, -0.16 + Math.sin(rise) * distance);
-  camera.position.set(0, height, Math.cos(rise) * distance);
-  camera.lookAt(0, -0.16, 0);
-}
-
 /** What stands in the room, and what it is replacing while it grows. */
 interface Shown {
   pieces: Piece[];
@@ -325,6 +277,10 @@ function Room(props: SceneProps & { shown: Shown }) {
     };
   }, [renderer, onLost]);
 
+  useEffect(() => {
+    if (!props.paused) invalidate();
+  }, [props.paused, invalidate]);
+
   useLayoutEffect(() => {
     aim(camera as THREE.PerspectiveCamera, size, pieces.length, 0);
     invalidate();
@@ -336,6 +292,7 @@ function Room(props: SceneProps & { shown: Shown }) {
       invalidate();
     }
     const began = performance.now();
+    renderer.domElement.dataset.frames = String(frames.current);
     if (pipeline) pipeline.render();
     else renderer.render(scene, camera);
     // The first frames compile shaders. Two complete frames mean the picture is really there.
@@ -427,7 +384,7 @@ export default function Scene(props: SceneProps) {
     <Canvas
       // Low smooths edges in the renderer itself, which can only be chosen when it is created.
       key={post ? 'post' : 'plain'}
-      frameloop={props.continuous ? 'always' : 'demand'}
+      frameloop={props.paused ? 'never' : props.continuous ? 'always' : 'demand'}
       shadows="percentage"
       dpr={[1, pixelRatio]}
       camera={{ fov: 26, near: 0.1, far: 80 }}

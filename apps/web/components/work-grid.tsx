@@ -8,7 +8,7 @@ import type { Sculpture } from '@/server/sculptures';
 export function WorkGrid({ pieces, by = true }: { pieces: Sculpture[]; by?: boolean }) {
   return (
     <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-8 xl:grid-cols-4">
-      {pieces.map((piece) => (
+      {pieces.map((piece, i) => (
         <li key={piece.id}>
           <Link href={pathOf(piece)} className="group block">
             <ViewTransition name={`work-${piece.id}`} default="none" share="auto">
@@ -17,7 +17,9 @@ export function WorkGrid({ pieces, by = true }: { pieces: Sculpture[]; by?: bool
                 alt=""
                 width={640}
                 height={640}
-                loading="lazy"
+                // The first ones are in view at once.
+                loading={i < 4 ? 'eager' : 'lazy'}
+                fetchPriority={i < 2 ? 'high' : undefined}
                 className="aspect-square w-full bg-black"
               />
             </ViewTransition>

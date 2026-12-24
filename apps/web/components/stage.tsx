@@ -2,7 +2,16 @@
 
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
-import { Component, useCallback, useEffect, useState, type ReactNode, type RefObject } from 'react';
+import {
+  Component,
+  memo,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import type { Player } from '@/lib/player';
 import { useQuality, useQuietMotion } from '@/lib/settings';
 import { isQuality, roomForHigh, type Tier } from '@/lib/tiers';
@@ -42,8 +51,11 @@ export const firstTier = (): Tier =>
     ? 'low'
     : 'medium';
 
-/** A still picture first. The 3D view loads after the page's text and fades in over it. */
-export function Stage(props: StageProps) {
+/**
+ * A still picture first. The 3D view loads after the page's text and fades in over it.
+ * Remembered, because a change in the page around it must not go through the whole 3D view.
+ */
+export const Stage = memo(function Stage(props: StageProps) {
   const { pieces, label, still, player, markers, company, names, onShown } = props;
   const query = useSearchParams();
   const saved = useQuality();
@@ -53,6 +65,14 @@ export function Stage(props: StageProps) {
   const [backend, setBackend] = useState<string>();
   const [failed, setFailed] = useState(false);
   const [losses, setLosses] = useState(0);
+  const frame = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(true);
+
+  useEffect(() => {
+    const watcher = new IntersectionObserver(([entry]) => setSeen(entry!.isIntersecting));
+    watcher.observe(frame.current!);
+    return () => watcher.disconnect();
+  }, []);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setStart(true));
@@ -90,6 +110,7 @@ export function Stage(props: StageProps) {
   const picture = `absolute inset-0 size-full transition-opacity duration-700 motion-reduce:duration-200 ${shown ? 'opacity-0' : ''}`;
   return (
     <div
+      ref={frame}
       role="img"
       aria-label={label}
       data-stage={shown ? 'live' : live || !quality || !start ? 'loading' : 'still'}
@@ -127,6 +148,7 @@ export function Stage(props: StageProps) {
               names={names}
               forceWebGL={query.get('renderer') === 'webgl'}
               continuous={query.has('measure')}
+              paused={!seen}
               onReady={onReady}
               onSlow={automatic ? setMeasured : undefined}
               onLost={onLost}
@@ -137,7 +159,7 @@ export function Stage(props: StageProps) {
       )}
     </div>
   );
-}
+});
 
 /** The square picture of a piece. Its edges fade, so no frame shows in a room of another shape. */
 export const SquareStill = ({
