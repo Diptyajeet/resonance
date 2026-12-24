@@ -31,7 +31,7 @@ librosa, NumPy and scikit-learn are there. It asks the web app for work instead 
 Pydantic models describe it, FastAPI turns them into an OpenAPI schema, and TypeScript types are generated from that. CI fails when the saved types differ. See [`scripts/contract.mjs`](../scripts/contract.mjs) and [`audio-api.ts`](../packages/shared/src/audio-api.ts).
 
 **4. How does everything run without any cloud account?**
-Each service has a local and an online version behind the same functions. `DATABASE_URL` decides which is used. The cost: the online versions have never been tried. See [`storage.ts`](../apps/web/server/storage.ts), [`db.ts`](../apps/web/server/db.ts) and [`mail.ts`](../apps/web/server/mail.ts).
+Each service has a local and an online version behind the same functions. `DATABASE_URL` decides which is used. The cost: only the online database has been tried, on the live showcase. See [`storage.ts`](../apps/web/server/storage.ts), [`db.ts`](../apps/web/server/db.ts) and [`mail.ts`](../apps/web/server/mail.ts).
 
 ### Sound
 

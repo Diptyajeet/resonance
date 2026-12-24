@@ -144,7 +144,8 @@ To work with a full gallery, fill an empty folder with `pnpm --filter @resonance
 
 - Rooms were tried with two browsers on one computer only: no two devices, no internet between them, no Bluetooth speakers. The room service has never run on Cloudflare itself
 - A host cannot send anyone out of a room
-- The site has never been deployed
+- Online, only the showcase runs: https://resonance-sculptures.vercel.app, with `ACCOUNTS=off`, on Vercel with a free Neon database in Singapore. Uploads, email, rooms and the audio worker have never run online
+- Vercel publishes every push to `main`, but does not change the database. After a new migration, run `db:migrate` by hand, see `OWNER_TODO.md`
 - Phones, Safari, Firefox and graphics cards of their own are untested
 - Accuracy on real recordings is unknown
 - Section joins are sometimes wrong. Cathedral Tide and Night Ferry get more sections than were composed, Basalt fewer

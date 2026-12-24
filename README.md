@@ -2,6 +2,8 @@
 
 **Every song becomes a sculpture, grown from its rhythm, pitch and energy.**
 
+### [Open the live site](https://resonance-sculptures.vercel.app)
+
 [![CI](https://github.com/Diptyajeet/resonance/actions/workflows/ci.yml/badge.svg)](https://github.com/Diptyajeet/resonance/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
@@ -9,7 +11,14 @@
 
 Upload a track, and Resonance measures it and grows a 3D sculpture from the result. The sculpture moves with the music, stands in a shared gallery near music that sounds alike, and can be listened to together with friends. The same track always gives the same form.
 
-There is no live site yet. [Watch the recording](docs/demo.mp4) (29 seconds, no sound) or [run it on your computer](#getting-started). It needs no accounts, API keys or Docker.
+| | [Live site](https://resonance-sculptures.vercel.app) | [On your computer](#getting-started) |
+|---|---|---|
+| 24 sculptures with their music, 3D gallery, search | Yes | Yes |
+| Save as picture, video or 3D file, player for other websites | Yes | Yes |
+| Grow a sculpture from your own track | No | Yes |
+| Accounts, likes, comments, listening rooms | No | Yes |
+
+The live site is a free showcase. Uploads and accounts need paid or extra services, so they are switched off there. On your own computer everything works, without API keys or Docker. You can also [watch the recording](docs/demo.mp4) (29 seconds, no sound).
 
 **Contents:** [Features](#features) · [Built with](#built-with) · [How it works](#how-it-works) · [Getting started](#getting-started) · [Commands](#commands) · [Problems and fixes](#problems-and-fixes) · [Measured results](#measured-results) · [Limitations](#limitations) · [Documents](#documents)
 
@@ -48,9 +57,9 @@ There is no live site yet. [Watch the recording](docs/demo.mp4) (29 seconds, no 
 
 | Part | Technology |
 |---|---|
-| Web app | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
+| Web app | Next.js 16, React 19, TypeScript, Tailwind CSS 4. Hosted on Vercel |
 | 3D | three.js with WebGPU and a WebGL 2 fallback, React Three Fiber |
-| Data | Postgres with pgvector, Drizzle ORM. PGlite on your own computer |
+| Data | Postgres with pgvector, Drizzle ORM. Neon online, PGlite on your own computer |
 | Accounts | Better Auth |
 | Audio analysis | Python, FastAPI, librosa, NumPy, SciPy |
 | Listening rooms | Cloudflare Workers and Durable Objects |
@@ -185,7 +194,8 @@ Intel Core Ultra 5 125H with integrated graphics, 24 December 2026. How each num
 ## Limitations
 
 - Listening rooms were measured with two browsers on one computer, not across the internet or with Bluetooth speakers. A browser that does not report the delay of its speakers cannot correct for it
-- Never deployed. The online storage (R2), database, room service and email are written but have not been tried with real accounts
+- Only the showcase is online. The online storage (R2), room service, email and audio worker are written but have not been tried with real accounts
+- The live site's database sleeps when nobody visits, so the first gallery visit after a pause takes longer
 - The picture of an uploaded piece is drawn when someone first asks for it. That takes about a second, so a new list fills in slowly once
 - The gallery was measured with 1,000 pieces. The daily tidying compares every pair, so far larger galleries need another method
 - A link to a sound file that was already opened keeps working for up to an hour after the piece is made private

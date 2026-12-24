@@ -10,9 +10,21 @@ Put your address in `ADMIN_EMAILS`, start the app, make an account with that add
 $env:ADMIN_EMAILS = "you@example.com"; pnpm dev
 ```
 
-## Put it online
+## The live showcase
 
-None of this has been tried. Each account is yours to make. Check the current prices first: the audio worker has to run all the time, which free plans often do not allow.
+<https://resonance-sculptures.vercel.app> runs on Vercel (project `resonance`) with a free Neon database (`resonance-db`). `ACCOUNTS=off` closes sign-in, uploads, comments and rooms. Every push to `main` publishes the site again.
+
+A new migration has to be run by hand, before the push. Copy `DATABASE_URL_UNPOOLED` from the project's settings on Vercel:
+
+```powershell
+$env:DATABASE_URL = "the address"; pnpm --filter @resonance/web db:migrate
+```
+
+To delete the site, delete the project and the database on Vercel.
+
+## Open it to everyone
+
+Steps 1, 2 and 5 are done for the showcase. The others have not been tried. At the end, remove `ACCOUNTS` on Vercel. Each account is yours to make. Check the current prices first: the audio worker has to run all the time, which free plans often do not allow.
 
 1. **GitHub:** done. The code is at <https://github.com/Diptyajeet/resonance>, and `.github/workflows/ci.yml` tests every push.
 2. **Postgres**, for example Neon: create a database and copy its address to `DATABASE_URL`. Then create the tables with `pnpm --filter @resonance/web db:migrate`, with `DATABASE_URL` set. This also switches on the `vector` extension, which the host has to offer. Neon does.
@@ -58,7 +70,6 @@ None of this has been tried. Each account is yours to make. Check the current pr
 
 ## Things only you can decide or give
 
-- The live link, for the first lines of `README.md`
 - A contact address for takedowns, if the law where you live asks for one
 
 ## If you can
