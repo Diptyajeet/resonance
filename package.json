@@ -17,6 +17,7 @@
     "seed": "node scripts/audio.mjs python -m resonance_audio.seed",
     "contract": "node scripts/contract.mjs",
     "contract:check": "node scripts/contract.mjs --check",
+    "demo": "node scripts/demo.mjs",
     "format": "prettier --write \"**/*.{ts,tsx,mjs,css,json}\"",
     "start": "node scripts/dev.mjs --built",
     "bench:audio": "node scripts/audio.mjs python -m resonance_audio.bench",
