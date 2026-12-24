@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
 
 import librosa
 import numpy as np
@@ -39,7 +39,15 @@ NOTE_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B�
 MAJOR = np.array([238, 6, 111, 6, 137, 94, 16, 214, 9, 80, 8, 81]) / 238
 MINOR = np.array([220, 6, 104, 123, 19, 103, 12, 214, 62, 22, 61, 52]) / 238
 
-Progress = Callable[[str, float], None]
+
+class Progress(Protocol):
+    """Told how far each stage is, and what it found once it knows."""
+
+    def __call__(self, stage: str, done: float, found: object = None) -> None: ...
+
+
+def _silent(stage: str, done: float, found: object = None) -> None:
+    pass
 
 
 def _spectrum(samples: np.ndarray, first: int, count: int, size: int) -> np.ndarray:
@@ -349,16 +357,19 @@ def _structure(
     return Structure(sections=sections, peak=peak, peak_repeats=groups.count(groups[peak]) > 1)
 
 
-def analyse_samples(
-    samples: np.ndarray, digest: str, progress: Progress = lambda stage, done: None
-) -> Analysis:
+def _mean_notes(chroma: np.ndarray) -> np.ndarray:
+    mean = chroma.mean(axis=1)
+    return mean / (mean.max() + 1e-9)
+
+
+def analyse_samples(samples: np.ndarray, digest: str, progress: Progress = _silent) -> Analysis:
     samples, loudness = normalise(samples)
     duration = len(samples) / RATE
     m = _measure(samples, progress)
     mel_db = librosa.power_to_db(m["mel"], ref=1.0, top_db=80)
 
     rhythm, onset = _rhythm(mel_db)
-    progress("rhythm", 1)
+    progress("rhythm", 1, rhythm)
 
     # Sum energy, not peaks, so a short loud click does not outvote a held chord.
     key = _key(m["chroma"], m["bass"])
@@ -372,7 +383,8 @@ def analyse_samples(
     tension = np.clip((1 - fit) / 1.2, 0, 1)
     share = smooth / (smooth.sum(axis=0) + 1e-9)
     clarity = np.clip((share.max(axis=0) - 1 / 12) / 0.3, 0, 1)
-    progress("harmony", 1)
+    harmony = Harmony(key=key, chroma=[round(float(v), 3) for v in _mean_notes(m["chroma"])])
+    progress("harmony", 1, harmony)
 
     # Decibels follow hearing. The 40 dB floor stops silence from stretching the scale.
     energy_db = 20 * np.log10(m["energy"] + 1e-6)
@@ -400,8 +412,7 @@ def analyse_samples(
     weight = m["energy"] / m["energy"].sum()
     bright_mean = float((brightness * weight).sum())
     rough_mean = float((roughness * weight).sum())
-    chroma_mean = m["chroma"].mean(axis=1)
-    chroma_mean = chroma_mean / (chroma_mean.max() + 1e-9)
+    chroma_mean = _mean_notes(m["chroma"])
     mfcc_mean, mfcc_spread = mfcc.mean(axis=1), mfcc.std(axis=1)
     ratio = percussive / (harmonic + percussive + 1e-9)
 
@@ -432,7 +443,7 @@ def analyse_samples(
         analysis_version=ANALYSIS_VERSION,
         source=Source(sha256=digest, duration=round(duration, 3), loudness=round(loudness, 2)),
         rhythm=rhythm,
-        harmony=Harmony(key=key, chroma=listed(chroma_mean)),
+        harmony=harmony,
         timbre=Timbre(
             brightness=round(bright_mean, 3),
             roughness=round(rough_mean, 3),
@@ -457,7 +468,7 @@ def analyse_samples(
     )
 
 
-def analyse_file(path: Path, progress: Progress = lambda stage, done: None) -> Analysis:
+def analyse_file(path: Path, progress: Progress = _silent) -> Analysis:
     digest = sha256(path)
     samples = decode(path)
     progress("decode", 1)

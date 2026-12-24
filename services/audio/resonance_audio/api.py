@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import logging
 import tempfile
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -12,8 +15,20 @@ from . import ANALYSIS_VERSION
 from .analyse import analyse_file
 from .decode import MAX_BYTES, TrackError
 from .schema import Analysis, Health
+from .worker import start
 
-app = FastAPI(title="Resonance audio", version=str(ANALYSIS_VERSION))
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+
+@asynccontextmanager
+async def _work_in_background(_: FastAPI) -> AsyncIterator[None]:
+    stop = start()
+    yield
+    if stop:
+        stop.set()
+
+
+app = FastAPI(title="Resonance audio", version=str(ANALYSIS_VERSION), lifespan=_work_in_background)
 
 
 @app.get("/health")
