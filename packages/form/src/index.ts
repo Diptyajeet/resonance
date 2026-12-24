@@ -7,6 +7,7 @@ import { swarm } from './swarm.ts';
 import { FORM_VERSION, PATH_STEPS, type Form, type FormInput, type Shape } from './types.ts';
 
 export { chooseFamily, familyScores } from './family.ts';
+export { packDistant, unpackDistant, type Distant } from './distant.ts';
 export * from './types.ts';
 
 const BUILDERS = { ribbon, bloom, monolith, swarm };
