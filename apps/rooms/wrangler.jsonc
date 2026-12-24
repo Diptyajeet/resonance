@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "resonance-rooms",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-17",
+  "send_metrics": false,
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "ListeningRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ListeningRoom"] }],
+  // SITE_URL is a plain variable, ROOMS_SECRET a secret. See docs/OWNER_TODO.md.
+  "secrets": { "required": ["ROOMS_SECRET"] },
+}

@@ -18,3 +18,4 @@ __pycache__/
 .data/
 seed-audio/
 .claude/settings.local.json
+.wrangler/

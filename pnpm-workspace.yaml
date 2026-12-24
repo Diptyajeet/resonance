@@ -5,3 +5,4 @@ packages:
 # Only makes its start faster. No package may run code at install.
 allowBuilds:
   esbuild: false
+  workerd: false
