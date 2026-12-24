@@ -12,6 +12,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { webgpuIsEmulated } from '@/lib/emulated';
 import type { Player } from '@/lib/player';
 import { useQuality, useQuietMotion } from '@/lib/settings';
 import { isQuality, roomForHigh, type Tier } from '@/lib/tiers';
@@ -45,11 +46,27 @@ interface StageProps {
   onShown?: () => void;
 }
 
-/** Phones start low. Everything else starts at Medium and is measured from there. */
-export const firstTier = (): Tier =>
-  matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700
-    ? 'low'
-    : 'medium';
+/**
+ * The quality to start with, known once the page's text is drawn. Phones and computers without a
+ * graphics card start low. Everything else starts at Medium and is measured from there.
+ */
+export function useFirstTier(): Tier | undefined {
+  const [first, setFirst] = useState<Tier>();
+  useEffect(() => {
+    let current = true;
+    const frame = requestAnimationFrame(async () => {
+      const phone =
+        matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
+      const weak = (await webgpuIsEmulated()) || phone;
+      if (current) setFirst(weak ? 'low' : 'medium');
+    });
+    return () => {
+      current = false;
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return first;
+}
 
 /**
  * A still picture first. The 3D view loads after the page's text and fades in over it.
@@ -60,7 +77,8 @@ export const Stage = memo(function Stage(props: StageProps) {
   const query = useSearchParams();
   const saved = useQuality();
   const quiet = useQuietMotion();
-  const [start, setStart] = useState(false);
+  const first = useFirstTier();
+  const start = first !== undefined;
   const [measured, setMeasured] = useState<Tier>();
   const [backend, setBackend] = useState<string>();
   const [failed, setFailed] = useState(false);
@@ -74,10 +92,6 @@ export const Stage = memo(function Stage(props: StageProps) {
     return () => watcher.disconnect();
   }, []);
 
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setStart(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
   const onFail = useCallback((reason: unknown) => {
     console.warn('Showing the still picture, because the 3D view could not start.', reason);
     setFailed(true);
@@ -98,7 +112,7 @@ export const Stage = memo(function Stage(props: StageProps) {
     !start || !quality || quality === 'still'
       ? undefined
       : quality === 'auto'
-        ? (measured ?? firstTier())
+        ? (measured ?? first)
         : quality;
   // One loss can be a driver restart. A second one means 3D is not safe here.
   const live = tier !== undefined && !failed && losses < 2;

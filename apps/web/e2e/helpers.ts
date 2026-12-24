@@ -26,6 +26,13 @@ export async function expectAccessible(page: Page): Promise<void> {
 
 export const live = (page: Page) => expect(page.locator('[data-stage=live]')).toBeVisible();
 
+/** Whether WebGPU draws with a graphics card here. Without one, the processor does the work. */
+export const hasGraphicsCard = (page: Page) =>
+  page.evaluate(async () => {
+    const adapter = await navigator.gpu?.requestAdapter();
+    return Boolean(adapter && !adapter.info.isFallbackAdapter);
+  });
+
 /** The position in the track, in seconds. */
 export const position = (page: Page) =>
   page.getByRole('slider').evaluate((input: HTMLInputElement) => Number(input.value));

@@ -2,6 +2,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { pass, renderOutput } from 'three/tsl';
 import * as THREE from 'three/webgpu';
+import { webgpuIsEmulated } from './emulated';
 import { TIERS, type Tier } from './tiers';
 
 export async function createRenderer(
@@ -11,7 +12,11 @@ export async function createRenderer(
 ): Promise<THREE.WebGPURenderer> {
   // Low smooths edges in the renderer itself, which can only be chosen when it is created.
   const antialias = !TIERS[tier].post;
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias, forceWebGL });
+  const renderer = new THREE.WebGPURenderer({
+    canvas,
+    antialias,
+    forceWebGL: forceWebGL || (await webgpuIsEmulated()),
+  });
   await renderer.init();
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 1.15;

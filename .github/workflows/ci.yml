@@ -47,3 +47,8 @@ jobs:
       - run: pnpm build
       - run: pnpm --filter @resonance/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-tests
+          path: apps/web/test-results

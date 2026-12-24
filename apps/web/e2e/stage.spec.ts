@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { live, watchErrors } from './helpers';
+import { hasGraphicsCard, live, watchErrors } from './helpers';
 
 for (const path of ['/', '/families', '/works/quarry', '/works/shoal', '/works/paper-lanterns']) {
   test(`${path} draws on the WebGL fallback without errors`, async ({ page }) => {
@@ -13,10 +13,23 @@ for (const path of ['/', '/families', '/works/quarry', '/works/shoal', '/works/p
 test('draws with WebGPU where the browser has it', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/');
-  const available = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
-  test.skip(!available, 'This machine has no WebGPU adapter.');
+  test.skip(
+    !(await hasGraphicsCard(page)),
+    'This machine has no graphics card that WebGPU can use.',
+  );
   await expect(page.locator('[data-stage=live]')).toHaveAttribute('data-backend', 'webgpu');
   expect(errors).toEqual([]);
+});
+
+test('uses WebGL on Low when WebGPU has no graphics card behind it', async ({ page }) => {
+  await page.addInitScript(() => {
+    const adapter = { info: { isFallbackAdapter: true } };
+    Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: async () => adapter } });
+  });
+  await page.goto('/');
+  const stage = page.locator('[data-stage=live]');
+  await expect(stage).toHaveAttribute('data-backend', 'webgl');
+  await expect(stage).toHaveAttribute('data-tier', 'low');
 });
 
 test('comes back after the graphics context is lost, then settles for the still picture', async ({

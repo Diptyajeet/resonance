@@ -14,7 +14,7 @@ import type { TilePiece } from '@/lib/tiles';
 import type { GalleryControls } from './gallery-scene';
 import { QualityMenu } from './quality-menu';
 import { SiteHeader } from './site-header';
-import { firstTier, Guard } from './stage';
+import { Guard, useFirstTier } from './stage';
 import { Button } from './ui';
 
 const Scene = dynamic(() => import('./gallery-scene'), { ssr: false });
@@ -35,7 +35,7 @@ export function Gallery({ plan, start, first, children }: Props) {
   const surface = useRef<HTMLDivElement>(null);
   const labels = useRef<(HTMLElement | null)[]>([]);
   const controls = useRef<GalleryControls>(null);
-  const [begun, setBegun] = useState(false);
+  const startTier = useFirstTier();
   const [measured, setMeasured] = useState<Tier>();
   const [backend, setBackend] = useState<string>();
   const [losses, setLosses] = useState(0);
@@ -45,10 +45,6 @@ export function Gallery({ plan, start, first, children }: Props) {
   const [veiled, setVeiled] = useState(false);
   const pieces = plan.reduce((sum, [, , count]) => sum + count, 0);
 
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setBegun(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
   const onFocus = useCallback((stand: Stand | null) => setFocus(stand?.piece ?? null), []);
   const onLost = useCallback(() => {
     setBackend(undefined);
@@ -72,10 +68,10 @@ export function Gallery({ plan, start, first, children }: Props) {
   const asked = query.get('tier');
   const quality = isQuality(asked) ? asked : saved;
   const automatic = quality === 'auto';
-  const settled = begun && quality !== undefined;
+  const settled = startTier !== undefined && quality !== undefined;
   const still = settled && (quality === 'still' || failed || losses >= 2 || pieces === 0);
   const tier: Tier | undefined =
-    !settled || still ? undefined : automatic ? (measured ?? firstTier()) : (quality as Tier);
+    !settled || still ? undefined : automatic ? (measured ?? startTier) : (quality as Tier);
   const shown = tier !== undefined && backend !== undefined;
 
   if (still) {
