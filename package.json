@@ -1,0 +1,30 @@
+{
+  "name": "resonance",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.12" },
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/dev.mjs",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "eslint . && node scripts/audio.mjs ruff check .",
+    "test": "turbo run test && node scripts/audio.mjs pytest -q",
+    "test:e2e": "pnpm --filter @resonance/web test:e2e",
+    "seed": "node scripts/audio.mjs python -m resonance_audio.seed",
+    "contract": "node scripts/contract.mjs",
+    "contract:check": "node scripts/contract.mjs --check",
+    "format": "prettier --write \"**/*.{ts,tsx,mjs,css,json}\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "openapi-typescript": "latest",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "name": "@resonance/form",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts", "./fixtures/*": "./fixtures/*" },
+  "scripts": { "typecheck": "tsc -p .", "test": "vitest run" },
+  "dependencies": { "@resonance/shared": "workspace:*" },
+  "devDependencies": { "fast-check": "^5.0.1", "vitest": "^5.1.2" }
+}

@@ -1,0 +1,33 @@
+[project]
+name = "resonance-audio"
+version = "0.1.0"
+description = "Turns a track into the measurements a sculpture grows from"
+requires-python = ">=3.13"
+dependencies = [
+  "av>=19.1",
+  "fastapi>=0.168",
+  "librosa>=1.1",
+  "numpy>=2.4",
+  "pydantic>=2.14",
+  "scikit-learn>=1.10",
+  "scipy>=1.18",
+  "uvicorn>=0.58",
+]
+
+[dependency-groups]
+dev = ["httpx>=0.28", "psutil>=7", "pytest>=9", "ruff>=0.14"]
+
+[tool.uv]
+package = false
+# Never build from source: Windows machines have no compiler.
+no-build = true
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
