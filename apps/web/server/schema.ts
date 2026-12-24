@@ -339,6 +339,30 @@ export const notification = pgTable(
   (t) => [index('notification_user').on(t.userId, t.createdAt)],
 );
 
+/** A listening room. What happens in it is known only to the room service. */
+export const room = pgTable(
+  'room',
+  { id: text('id').primaryKey(), ownerId: owner(), createdAt: created() },
+  (t) => [index('room_owner').on(t.ownerId)],
+);
+
+/** Pieces that a room was given, so that they can be taken back. */
+export const roomPiece = pgTable(
+  'room_piece',
+  {
+    roomId: text('room_id')
+      .notNull()
+      .references(() => room.id, { onDelete: 'cascade' }),
+    /** Without a reference: the row has to outlive the piece until the room knows. */
+    sculptureId: text('sculpture_id').notNull(),
+    createdAt: created(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.roomId, t.sculptureId] }),
+    index('room_piece_sculpture').on(t.sculptureId),
+  ],
+);
+
 export const REPORT_REASONS = ['copyright', 'offensive', 'spam', 'other'] as const;
 
 export const report = pgTable('report', {

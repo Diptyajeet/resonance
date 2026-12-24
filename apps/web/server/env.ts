@@ -35,6 +35,14 @@ export function required(name: string): string {
 export const secret = () => (isLocal() ? localSecret() : required('AUTH_SECRET'));
 export const workerToken = () => value('WORKER_TOKEN');
 export const cronSecret = () => value('CRON_SECRET');
+
+/** Where listening rooms are, or null if this site has none. */
+export function roomService(): { url: string; secret: string } | null {
+  const url = value('ROOMS_URL') ?? (isLocal() ? 'ws://127.0.0.1:8012' : undefined);
+  const shared = value('ROOMS_SECRET');
+  return url && shared ? { url, secret: shared } : null;
+}
+
 export const adminEmails = () =>
   (value('ADMIN_EMAILS') ?? '')
     .split(',')

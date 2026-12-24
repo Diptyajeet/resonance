@@ -20,6 +20,7 @@ import { notFound, Refusal } from './http';
 import { SEED_KEY } from './house';
 import { analysis, job, sculpture, track, user } from './schema';
 import { storage } from './storage';
+import { withdrawFromRooms } from './withdraw';
 
 type Viewer = { id: string } | null;
 
@@ -199,13 +200,16 @@ export async function change(db: Db, id: string, ownerId: string, changes: Chang
     .update(sculpture)
     .set({ ...changes, updatedAt: sql`now()` })
     .where(eq(sculpture.id, id));
+  if (changes.visibility === 'private') await withdrawFromRooms(db, [id]);
 }
 
 /** Removes the piece, its sound file, and its analysis if nothing else uses it. */
 export async function destroy(db: Db, id: string, ownerId: string): Promise<void> {
   const found = await findOwn(db, id, ownerId);
   const [file] = await db.select().from(track).where(eq(track.id, found.trackId));
-  // The file goes first. If that fails, the piece is still listed and can be deleted again.
+  await db.update(sculpture).set({ visibility: 'private' }).where(eq(sculpture.id, id));
+  await withdrawFromRooms(db, [id]);
+  // The file goes first. If that fails, the piece is still in the studio and can be deleted again.
   await storage().remove(file!.storageKey);
   await db.transaction(async (tx) => {
     await tx.delete(track).where(eq(track.id, found.trackId));

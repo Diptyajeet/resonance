@@ -1,20 +1,34 @@
-// Starts the web app and the audio service together. Ctrl+C stops both.
+// Starts the web app, the audio service and the listening rooms together. Ctrl+C stops all.
 // With --built it runs the production build instead of the development server.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { roomService } from '../apps/rooms/serve.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const audioPort = process.env.AUDIO_PORT ?? '8011';
+const roomsPort = process.env.ROOMS_PORT ?? '8012';
+const site = 'http://localhost:3100';
+const folder = resolve(process.env.DATA_DIR || `${root}.data`);
 const mode = process.argv.includes('--built') ? 'start' : 'dev';
-// Both sides get the same new token each time, so there is nothing to set up.
+// All sides get the same new secrets each time, so there is nothing to set up.
 const env = {
   ...process.env,
   WORKER_TOKEN: process.env.WORKER_TOKEN ?? randomBytes(24).toString('hex'),
-  WEB_URL: 'http://localhost:3100',
+  WEB_URL: site,
+  ROOMS_SECRET: process.env.ROOMS_SECRET ?? randomBytes(24).toString('hex'),
+  ROOMS_URL: `ws://127.0.0.1:${roomsPort}`,
 };
 const uvicorn = ['uvicorn', 'resonance_audio.api:app', '--host', '127.0.0.1', '--port', audioPort];
+const rooms = roomService({
+  port: roomsPort,
+  secret: env.ROOMS_SECRET,
+  site,
+  folder: `${folder}/rooms`,
+});
 const parts = [
+  ['rooms', rooms.command, rooms.args, rooms.cwd],
   ['audio', 'uv', ['run', ...uvicorn], `${root}services/audio`],
   [
     'web',
@@ -26,7 +40,11 @@ const parts = [
 
 let stopping = false;
 const running = parts.map(([name, command, args, cwd]) => {
-  const child = spawn(command, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(command, args, {
+    cwd,
+    env: { ...rooms.env, ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
   for (const stream of [child.stdout, child.stderr]) {
     stream.setEncoding('utf8');
     stream.on('data', (text) => process.stdout.write(text.replace(/^(?=.)/gm, `[${name}] `)));

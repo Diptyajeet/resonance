@@ -19,7 +19,7 @@ import { findSculpture, listed, type Sculpture } from './sculptures';
 type Viewer = { id: string } | null;
 
 /** After three accepted takedowns an account can read, but not take part. */
-function mayTakePart(member: Member): void {
+export function mayTakePart(member: Member): void {
   if (member.suspendedAt) throw new Refusal(403, 'Your account can no longer take part here.');
 }
 

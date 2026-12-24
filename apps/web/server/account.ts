@@ -9,16 +9,28 @@ import {
   follow,
   like,
   notification,
+  room,
   sculpture,
   track,
   upload,
   user,
 } from './schema';
 import { storage } from './storage';
+import { emptyRooms, withdrawFromRooms } from './withdraw';
 
 /** Called before an account is deleted. Its rows go with it; files are ours to remove. */
 export async function removeFilesOf(ownerId: string): Promise<void> {
   const db = await getDb();
+  const pieces = await db
+    .update(sculpture)
+    .set({ visibility: 'private' })
+    .where(eq(sculpture.ownerId, ownerId))
+    .returning({ id: sculpture.id });
+  await withdrawFromRooms(
+    db,
+    pieces.map(({ id }) => id),
+  );
+  await emptyRooms(db, eq(room.ownerId, ownerId));
   const files = await db
     .select({ key: track.storageKey, storageId: upload.storageId })
     .from(track)
@@ -47,7 +59,7 @@ export async function exportOf(db: Db, ownerId: string) {
     .innerJoin(track, eq(track.id, sculpture.trackId))
     .leftJoin(analysis, eq(analysis.id, sculpture.analysisId))
     .where(eq(sculpture.ownerId, ownerId));
-  const [likes, follows, comments, collections, items, news] = await Promise.all([
+  const [likes, follows, comments, collections, items, news, rooms] = await Promise.all([
     db.select().from(like).where(eq(like.userId, ownerId)),
     db.select().from(follow).where(eq(follow.userId, ownerId)),
     db.select().from(comment).where(eq(comment.userId, ownerId)),
@@ -58,6 +70,7 @@ export async function exportOf(db: Db, ownerId: string) {
       .innerJoin(collection, eq(collection.id, collectionItem.collectionId))
       .where(eq(collection.ownerId, ownerId)),
     db.select().from(notification).where(eq(notification.userId, ownerId)),
+    db.select().from(room).where(eq(room.ownerId, ownerId)),
   ]);
   return {
     profile,
@@ -76,6 +89,7 @@ export async function exportOf(db: Db, ownerId: string) {
       createdAt,
       pieces: items.filter((item) => item.collectionId === id).map(({ piece }) => piece),
     })),
+    rooms: rooms.map(({ id, createdAt }) => ({ id, createdAt })),
     notifications: news.map(({ kind, sculptureId, createdAt }) => ({
       kind,
       sculptureId,

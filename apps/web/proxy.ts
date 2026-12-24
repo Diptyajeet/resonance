@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 const storage = process.env.DATABASE_URL
   ? `https://${process.env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`
   : '';
+// Listening rooms are a service of their own.
+const rooms = process.env.ROOMS_URL ?? (process.env.DATABASE_URL ? '' : 'ws://127.0.0.1:8012');
 
 /** Only scripts that this response names may run. */
 export function proxy(request: NextRequest) {
@@ -16,7 +18,7 @@ export function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     `media-src 'self' blob: ${storage}`,
-    `connect-src 'self' ${storage}`,
+    `connect-src 'self' ${storage} ${rooms}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'none'",

@@ -6,6 +6,7 @@ import { siteUrl } from './env';
 import { notFound } from './http';
 import { sendMail } from './mail';
 import { comment, job, report, REPORT_REASONS, sculpture, takedown, track, user } from './schema';
+import { withdrawFromRooms } from './withdraw';
 
 export const STRIKES = 3;
 
@@ -104,6 +105,14 @@ export async function decide(db: Db, id: string, decision: 'accepted' | 'refused
   });
   if (!told) return;
   const { piece, owner } = told;
+  // The third strike hides everything they have.
+  const hidden = owner.suspendedAt
+    ? await db.select({ id: sculpture.id }).from(sculpture).where(eq(sculpture.ownerId, owner.id))
+    : [piece];
+  await withdrawFromRooms(
+    db,
+    hidden.map(({ id }) => id),
+  );
   await sendMail({
     to: owner.email,
     subject: `"${piece.title}" was removed`,
