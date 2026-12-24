@@ -14,7 +14,8 @@ import * as uploadRoute from '@/app/api/uploads/[id]/route';
 import * as uploadsRoute from '@/app/api/uploads/route';
 import * as claimRoute from '@/app/api/worker/claim/route';
 import * as workerRoute from '@/app/api/worker/jobs/[id]/route';
-import { job, sculpture, takedown, track, user, VISIBILITIES } from '@/server/schema';
+import { job, sculpture, takedown, track, upload, user, VISIBILITIES } from '@/server/schema';
+import { storageUse } from '@/server/moderation';
 import { findSculpture, listPublic } from '@/server/sculptures';
 import { asWorker, call, finishedPiece, member, person, withServer, waitingTrack } from './setup';
 
@@ -243,6 +244,19 @@ describe('access', () => {
       }
       expect(answers).toEqual([200, 200, 200, 200, 200, 429]);
     });
+  });
+
+  it('adds up storage, without uploads that have not arrived', async () => {
+    const before = await storageUse(server.db);
+    const id = await person(server.db);
+    await waitingTrack(server.db, id);
+    const { trackId } = await waitingTrack(server.db, id);
+    await server.db.insert(upload).values({ trackId, storageId: 'local' });
+    const after = await storageUse(server.db);
+    expect(after.sounds.files - before.sounds.files).toBe(1);
+    expect(after.sounds.bytes - before.sounds.bytes).toBe(1000);
+    expect(after.waiting - before.waiting).toBe(1);
+    expect(after.people.length).toBeLessThanOrEqual(5);
   });
 
   it('removes a piece after a takedown, and closes the account at the third', async () => {

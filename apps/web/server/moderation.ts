@@ -1,11 +1,22 @@
 import 'server-only';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { newId, type Db } from './db';
 import { siteUrl } from './env';
 import { notFound } from './http';
 import { sendMail } from './mail';
-import { comment, job, report, REPORT_REASONS, sculpture, takedown, track, user } from './schema';
+import {
+  comment,
+  job,
+  look,
+  report,
+  REPORT_REASONS,
+  sculpture,
+  takedown,
+  track,
+  upload,
+  user,
+} from './schema';
 import { withdrawFromRooms } from './withdraw';
 
 export const STRIKES = 3;
@@ -75,6 +86,45 @@ export const deadJobs = (db: Db) =>
     .innerJoin(track, eq(track.id, job.trackId))
     .where(eq(job.state, 'dead'))
     .orderBy(desc(job.createdAt));
+
+/** What the sound files and the pictures take up, in bytes, and who uses the most. */
+export async function storageUse(db: Db) {
+  const total = sum(track.bytes).mapWith(Number);
+  const finished = isNull(upload.trackId);
+  const [[sounds], [pictures], [waiting], people] = await Promise.all([
+    db
+      .select({ files: count(), bytes: total })
+      .from(track)
+      .leftJoin(upload, eq(upload.trackId, track.id))
+      .where(finished),
+    db
+      .select({
+        files: count(),
+        bytes:
+          sql`sum(octet_length(${look.form}) + coalesce(octet_length(${look.still}), 0))`.mapWith(
+            Number,
+          ),
+      })
+      .from(look),
+    db.select({ files: count() }).from(upload),
+    db
+      .select({ id: user.id, name: user.name, files: count(), bytes: total })
+      .from(track)
+      .innerJoin(user, eq(user.id, track.ownerId))
+      .leftJoin(upload, eq(upload.trackId, track.id))
+      .where(finished)
+      .groupBy(user.id)
+      .orderBy(desc(sum(track.bytes)), user.id)
+      .limit(5),
+  ]);
+  return {
+    // A sum over no rows is empty, not zero.
+    sounds: { files: sounds!.files, bytes: sounds!.bytes ?? 0 },
+    pictures: { files: pictures!.files, bytes: pictures!.bytes ?? 0 },
+    waiting: waiting!.files,
+    people,
+  };
+}
 
 /** Accepting hides the piece and adds a strike. The third strike closes the account. */
 export async function decide(db: Db, id: string, decision: 'accepted' | 'refused') {

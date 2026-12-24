@@ -6,9 +6,13 @@ import { AdminButtons } from '@/components/admin-buttons';
 import { SiteHeader } from '@/components/site-header';
 import { currentUser, isAdmin } from '@/server/auth';
 import { getDb } from '@/server/db';
-import { deadJobs, openReports, openTakedowns, STRIKES } from '@/server/moderation';
+import { deadJobs, openReports, openTakedowns, storageUse, STRIKES } from '@/server/moderation';
 
 export const metadata: Metadata = { title: 'Admin', robots: { index: false } };
+
+const size = (bytes: number) =>
+  bytes < 1e9 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(2)} GB`;
+const files = (total: number) => `${total} ${total === 1 ? 'file' : 'files'}`;
 
 const day = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -30,10 +34,11 @@ function List({ title, empty, children }: { title: string; empty: string; childr
 export default async function Admin() {
   if (!isAdmin(await currentUser())) notFound();
   const db = await getDb();
-  const [takedowns, reports, jobs] = await Promise.all([
+  const [takedowns, reports, jobs, space] = await Promise.all([
     openTakedowns(db),
     openReports(db),
     deadJobs(db),
+    storageUse(db),
   ]);
   return (
     <>
@@ -113,6 +118,40 @@ export default async function Admin() {
             </li>
           ))}
         </List>
+        <section className="mt-12">
+          <h2 className="text-[17px] font-medium">Storage</h2>
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-8 gap-y-1 border-y border-line py-5 tabular-nums">
+            <dt className="text-quiet">Tracks</dt>
+            <dd>
+              {size(space.sounds.bytes)} in {files(space.sounds.files)}
+            </dd>
+            <dt className="text-quiet">Pictures and gallery forms</dt>
+            <dd>
+              {size(space.pictures.bytes)} for {space.pictures.files}{' '}
+              {space.pictures.files === 1 ? 'piece' : 'pieces'}, in the database
+            </dd>
+            <dt className="text-quiet">Unfinished uploads</dt>
+            <dd>{space.waiting}</dd>
+          </dl>
+          {space.people.length > 0 && (
+            <>
+              <h3 className="mt-6 font-medium">Who uses the most</h3>
+              <ol className="mt-2 grid gap-1 tabular-nums">
+                {space.people.map((person) => (
+                  <li key={person.id}>
+                    <Link
+                      href={`/u/${person.id}`}
+                      className="inline-block py-1 underline underline-offset-4"
+                    >
+                      {person.name}
+                    </Link>
+                    , {size(person.bytes)} in {files(person.files)}
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+        </section>
       </main>
     </>
   );
