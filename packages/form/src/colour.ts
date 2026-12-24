@@ -29,6 +29,9 @@ export function homeHue(analysis: Analysis): number {
   return Math.atan2(y, x) / (2 * Math.PI);
 }
 
+/** Turns the wheel so common keys land on pigments glassmakers use: rose, amber, cobalt. */
+const WHEEL = -0.045;
+
 /** Linear RGB along the track. Notes set the hue, clear pitch the depth, brightness the light. */
 export function colourAlong(analysis: Analysis, length: number): Float64Array {
   const { curves } = analysis;
@@ -45,8 +48,8 @@ export function colourAlong(analysis: Analysis, length: number): Float64Array {
   const out = new Float64Array(length * 3);
   for (let i = 0; i < length; i++) {
     const light = mix(0.6, 0.82, span(bright[i]!, 0.3, 0.65));
-    const depth = mix(0.04, 0.14, span(clear[i]!, 0.1, 0.6));
-    out.set(oklchToLinear(light, depth, home + hue[i]! * 0.9), i * 3);
+    const depth = mix(0.04, 0.125, span(clear[i]!, 0.1, 0.6));
+    out.set(oklchToLinear(light, depth, WHEEL + home + hue[i]! * 0.9), i * 3);
   }
   return out;
 }

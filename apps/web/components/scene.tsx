@@ -3,7 +3,8 @@
 import { Canvas, extend, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { pass } from 'three/tsl';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { pass, renderOutput } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import type { Form } from '@resonance/form';
 import { createGlass, toGeometry } from '@/lib/glass';
@@ -52,15 +53,15 @@ function restingPoint(form: Form, angle: number): THREE.Vector3 {
 function Sculpture({ piece, form, x }: { piece: Piece; form: Form; x: number }) {
   const angle = facingAngle(form, piece.moment) + (piece.angle ?? 0);
   const parts = useMemo(() => {
-    const { material, playhead } = createGlass();
-    playhead.value = piece.moment;
+    const glass = createGlass();
+    glass.playhead.value = piece.moment;
     const mount = createMount(restingPoint(form, angle));
-    return { geometry: toGeometry(form.levels[0]), material, mount };
+    return { geometry: toGeometry(form.levels[0]), glass, mount };
   }, [form, piece.moment, angle]);
   useEffect(
     () => () => {
       parts.geometry.dispose();
-      parts.material.dispose();
+      parts.glass.dispose();
       parts.mount.traverse((item) => {
         if (item instanceof THREE.Mesh) item.geometry.dispose();
       });
@@ -69,7 +70,8 @@ function Sculpture({ piece, form, x }: { piece: Piece; form: Form; x: number }) 
   );
   return (
     <group position-x={x}>
-      <mesh geometry={parts.geometry} material={parts.material} rotation-y={angle} />
+      <mesh geometry={parts.geometry} material={parts.glass.inner} rotation-y={angle} renderOrder={1} />
+      <mesh geometry={parts.geometry} material={parts.glass.outer} rotation-y={angle} renderOrder={2} />
       <primitive object={parts.mount} />
     </group>
   );
@@ -90,7 +92,10 @@ function Room({ pieces, tier, forms, onReady }: SceneProps & { forms: Form[] }) 
     const view = pass(scene, camera, { samples: settings.samples });
     const image = view.getTextureNode();
     const result = new THREE.RenderPipeline(gl);
-    result.outputNode = settings.bloom ? image.add(bloom(image, 0.16, 0.5, 0.85)) : image;
+    const lit = settings.bloom ? image.add(bloom(image, 0.14, 0.5, 0.9)) : image;
+    // Smoothing works on final screen colours, so tone mapping has to happen before it.
+    result.outputColorTransform = false;
+    result.outputNode = fxaa(renderOutput(lit));
     return result;
   }, [gl, scene, camera, settings]);
 

@@ -2,10 +2,14 @@ import * as THREE from 'three/webgpu';
 import {
   Fn,
   color,
+  cos,
+  interleavedGradientNoise,
   length,
   mix,
   positionWorld,
   reflector,
+  screenCoordinate,
+  sin,
   smoothstep,
   uv,
   vec2,
@@ -51,9 +55,10 @@ export function createEnvironment(renderer: THREE.WebGPURenderer): THREE.Texture
 /** A wall of near-darkness with one soft pool of light, so the glass has something to bend. */
 export function createBackdrop(): THREE.Mesh {
   const material = new THREE.MeshBasicNodeMaterial({ depthWrite: false });
-  const from = uv().sub(vec2(0.5, 0.36)).mul(vec2(1.7, 1.15));
-  const pool = smoothstep(0.4, 0, length(from)).pow(2);
-  material.colorNode = mix(color(0x020203), color(0x5a5c60), pool);
+  const from = uv().sub(vec2(0.5, 0.2)).mul(vec2(2.1, 1.35));
+  // The wall sinks into shadow before it meets the floor, so no line cuts behind the piece.
+  const pool = smoothstep(0.4, 0, length(from)).pow(2).mul(smoothstep(0.075, 0.25, uv().y));
+  material.colorNode = mix(color(0x030304), color(0x46474a), pool);
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(22, 12), material);
   mesh.position.set(0, FLOOR + 5, -5);
   return mesh;
@@ -69,17 +74,20 @@ export function createFloor(resolution: number, taps: number) {
   const centre = length(positionWorld.xz);
   material.colorNode = Fn(() => {
     // A golden-angle spiral of samples, stretched upright as real worn stone does.
+    // Each pixel turns the spiral by its own amount, which trades ghost copies for fine grain.
+    const spin = interleavedGradientNoise(screenCoordinate.xy).mul(Math.PI * 2).toVar();
     const sum = vec4(0).toVar();
     for (let i = 0; i < taps; i++) {
       const reach = Math.sqrt((i + 0.5) / taps);
-      const angle = i * 2.39996;
-      const shift = vec2(Math.cos(angle) * reach * 0.012, Math.sin(angle) * reach * 0.03);
-      sum.addAssign(mirror.sample(mirror.uvNode!.add(shift)));
+      const angle = spin.add(i * 2.39996);
+      const shift = vec2(cos(angle).mul(reach * 0.011), sin(angle).mul(reach * 0.026));
+      // Limited, or a single bright glint would scatter into visible dots.
+      sum.addAssign(mirror.sample(mirror.uvNode!.add(shift)).min(0.9));
     }
     const seen = sum.div(taps).rgb;
-    const pool = smoothstep(3.4, 0, centre).pow(2).mul(0.028);
+    const pool = smoothstep(3.4, 0, centre).pow(2).mul(0.012);
     const fade = smoothstep(7, 1, centre);
-    return vec4(seen.mul(0.5).mul(fade).add(color(0xd9dde6).mul(pool)).add(0.0012), 1);
+    return vec4(seen.mul(0.36).mul(fade).add(color(0xd9dde6).mul(pool)).add(0.0012), 1);
   })();
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), material);
   mesh.rotation.x = -Math.PI / 2;
@@ -91,14 +99,16 @@ export function createFloor(resolution: number, taps: number) {
 export function createMount(touch: THREE.Vector3): THREE.Group {
   const group = new THREE.Group();
   const steel = new THREE.MeshStandardNodeMaterial({
-    color: 0x24221f,
+    color: 0x8d8880,
     metalness: 1,
     roughness: 0.42,
   });
+  const dark = steel.clone();
+  dark.color.set(0x1d1b19);
   const height = touch.y - FLOOR;
   const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, height, 16), steel);
   pin.position.set(touch.x, FLOOR + height / 2, touch.z);
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.155, 0.03, 96), steel);
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.155, 0.03, 96), dark);
   foot.position.set(touch.x, FLOOR + 0.015, touch.z);
   group.add(pin, foot);
   return group;

@@ -11,6 +11,7 @@ import {
   normalWorld,
   normalize,
   positionViewDirection,
+  smoothstep,
   uniform,
   vec3,
 } from 'three/tsl';
@@ -27,38 +28,66 @@ export function toGeometry(mesh: FormMesh): THREE.BufferGeometry {
   return geometry;
 }
 
-/** Cast glass: clear where it is thin, deeply coloured where the music made it thick. */
+/**
+ * Cast glass in two layers over one geometry. The inner layer is the far wall of the glass,
+ * drawn first as an ordinary surface. The outer layer then bends that picture, so one loop of
+ * the ribbon is really seen through another.
+ */
 export function createGlass() {
   const playhead = uniform(0);
-  const tint = attribute<'vec3'>('tint', 'vec3');
-  const depth = attribute<'float'>('depth', 'float');
+  // Anti-aliasing reads values slightly outside thin triangles, where depth can fall below
+  // zero. Negative glass would amplify light instead of absorbing it, so both are limited.
+  const tint = attribute<'vec3'>('tint', 'vec3').clamp(0.02, 1);
+  const depth = attribute<'float'>('depth', 'float').max(0);
   const moment = attribute<'float'>('moment', 'float');
-
-  const material = new THREE.MeshPhysicalNodeMaterial({
-    color: 0xffffff,
-    roughness: 0.07,
-    metalness: 0,
-    ior: 1.5,
-    transmission: 1,
-    side: THREE.DoubleSide,
-    specularIntensity: 1,
-    envMapIntensity: 1,
-  });
-  material.thicknessNode = depth.mul(3);
-  material.attenuationColorNode = tint;
-  material.attenuationDistanceNode = float(0.4);
 
   // Beer's law: colour deepens with the length of glass the light crosses. At a glancing
   // angle the path is longer, so edges run dark and saturated, as they do in cast glass.
   const facing = dot(normalView, positionViewDirection).abs().clamp();
-  const path = depth.mul(2).div(facing.max(0.3));
-  const absorbed = exp(log(tint.max(0.004)).mul(path.mul(11)));
+  const path = depth.mul(2).div(facing.max(0.22));
+  const absorbed = exp(log(tint).mul(path.mul(12).add(0.45)));
   // Light from the wall behind and the key above, carried through the body of the glass.
   const behind = dot(normalWorld, normalize(vec3(-0.25, 0.75, -0.6))).mul(0.5).add(0.5);
-  const carried = mix(float(0.05), float(0.42), behind.mul(behind));
   // The moment being heard carries its own light.
-  const away = moment.sub(playhead).div(0.05);
+  const away = moment.sub(playhead).div(0.045);
   const heard = exp(away.mul(away).negate());
-  material.emissiveNode = absorbed.mul(carried.add(heard.mul(0.55)));
-  return { material, playhead };
+
+  const inner = new THREE.MeshStandardNodeMaterial({
+    color: 0x000000,
+    roughness: 0.16,
+    metalness: 0,
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+    envMapIntensity: 0.9,
+  });
+  inner.emissiveNode = absorbed.mul(mix(float(0.05), float(0.55), behind.mul(behind))).add(
+    absorbed.mul(tint).mul(heard).mul(0.3),
+  );
+
+  // Thin glass lets the next loop show through. Thick glass hides it.
+  inner.opacityNode = mix(float(0.5), float(0.96), smoothstep(0.02, 0.16, path));
+
+  const outer = new THREE.MeshPhysicalNodeMaterial({
+    color: 0xffffff,
+    roughness: 0.05,
+    metalness: 0,
+    ior: 1.5,
+    transmission: 1,
+    side: THREE.FrontSide,
+  });
+  outer.thicknessNode = depth.mul(2.5);
+  outer.attenuationColorNode = tint;
+  outer.attenuationDistanceNode = float(0.3);
+  outer.emissiveNode = absorbed.mul(tint).mul(behind.mul(0.1).add(heard.mul(0.1)));
+
+  return {
+    inner,
+    outer,
+    playhead,
+    dispose: () => {
+      inner.dispose();
+      outer.dispose();
+    },
+  };
 }
