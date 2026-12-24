@@ -2,7 +2,7 @@
 import { cpus } from 'node:os';
 import { BASE_URL, openBrowser } from './browser.mjs';
 
-const SECONDS = 5;
+const SECONDS = 4;
 const browser = await openBrowser();
 console.log(`${new Date().toISOString().slice(0, 10)}, ${cpus()[0].model.trim()}, 1440x900`);
 for (const [path, tier, renderer] of [
@@ -10,7 +10,10 @@ for (const [path, tier, renderer] of [
   ['/', 'medium', 'webgl'],
   ['/', 'low', 'webgl'],
   ['/', 'high', 'webgpu'],
-  ['/studies', 'medium', 'webgpu'],
+  ['/works/paper-lanterns', 'medium', 'webgpu'],
+  ['/works/quarry', 'medium', 'webgpu'],
+  ['/works/shoal', 'medium', 'webgpu'],
+  ['/families', 'medium', 'webgpu'],
 ]) {
   // Device scale 2 lets each tier reach its own pixel ratio limit.
   const page = await browser.newPage({

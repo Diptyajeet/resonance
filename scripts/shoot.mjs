@@ -27,7 +27,10 @@ async function shoot(path, size) {
   const started = performance.now();
   await page.goto(url.href);
   try {
-    await page.locator('[data-stage=live]').waitFor({ timeout: 45_000 });
+    // Pages without a 3D view are ready once their pictures are.
+    if (await page.locator('[data-stage]').count()) {
+      await page.locator('[data-stage=live]').waitFor({ timeout: 45_000 });
+    } else await page.waitForLoadState('networkidle');
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
   } catch {
     console.log(label, 'never became ready');

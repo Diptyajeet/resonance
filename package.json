@@ -21,6 +21,7 @@
     "start": "pnpm --filter @resonance/web start",
     "bench:audio": "node scripts/audio.mjs python -m resonance_audio.bench",
     "bench:frames": "node scripts/bench-frames.mjs",
+    "bench:sync": "node scripts/bench-sync.mjs",
     "stills": "node scripts/stills.mjs"
   },
   "devDependencies": {
