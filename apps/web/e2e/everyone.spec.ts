@@ -1,5 +1,13 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { expectAccessible, live, position, signUp, watchErrors } from './helpers';
+import {
+  expectAccessible,
+  live,
+  position,
+  shown,
+  signUp,
+  spareProcessor,
+  watchErrors,
+} from './helpers';
 
 /** Presses Tab until something has the focus, as a person without a mouse does. */
 async function tabTo(page: Page, target: Locator) {
@@ -47,9 +55,10 @@ test('every page passes the accessibility check', async ({ page }) => {
 });
 
 test('the main journey works with the keyboard alone', async ({ page }) => {
+  await spareProcessor(page.context());
   await signUp(page, 'Kim');
-  await page.goto('/?renderer=webgl&tier=low');
-  await live(page);
+  await page.goto('/');
+  await shown(page);
   await press(page, page.getByRole('button', { name: 'Play Undertow' }));
   await expect.poll(() => position(page)).toBeGreaterThan(0.5);
   await press(page, page.getByRole('button', { name: 'Pause Undertow' }), 'Space');

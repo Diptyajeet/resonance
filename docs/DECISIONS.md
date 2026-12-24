@@ -69,3 +69,5 @@
 | No KTX2 or Meshopt | There are no texture or model files. Everything is made in code | Compressing nothing |
 | One set of reference pictures for the look tests | On Low with WebGL, a real graphics card and software drawing agree within 1% of the pixels | A set for each system |
 | `three`'s own GLTFExporter | Already installed | Writing the format by hand |
+| WebGL on Low when WebGPU has no graphics card behind it | Browsers can offer a WebGPU that runs on the processor. Imitated on this computer, it took 14 s to show a piece, and WebGL took 2 s | Trusting every WebGPU |
+| No video from a computer that draws fewer than 5 pictures a second | A recording lasts 10 real seconds, so it came out empty or as a row of stills | Drawing slowly and joining the pictures, which needs an encoder |

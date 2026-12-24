@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { expectAccessible, live, position, signUp, watchErrors } from './helpers';
+import { expectAccessible, position, shown, signUp, spareProcessor, watchErrors } from './helpers';
 
 const TRACK = join(process.cwd(), 'public/tracks/slow-glass.mp3');
 
@@ -44,6 +44,7 @@ test('friends hear the same moment, and control passes on when the host leaves',
 }) => {
   test.setTimeout(120_000);
   const errors = watchErrors(page);
+  await spareProcessor(page.context());
   await signUp(page, 'Gwen');
   await page.goto('/works/quarry');
   await page.getByRole('button', { name: 'Listen together' }).click();
@@ -55,12 +56,13 @@ test('friends hear the same moment, and control passes on when the host leaves',
   await expect(people(page)).toContainText('You in control');
 
   const guest = await visitor(browser);
+  await spareProcessor(guest.context());
   await come(guest, address);
   await expect(page.getByText('Guest came in.')).toBeVisible();
   await expect(people(guest)).toContainText('Gwen in control');
   // Guests see where the music is, but cannot move it.
   await expect(guest.getByRole('slider')).toHaveCount(0);
-  await live(guest);
+  await shown(guest);
   await page.getByRole('button', { name: /^Play/ }).click();
   await inTime(page, guest);
   await page.getByRole('slider').press('ArrowRight');

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Page } from '@playwright/test';
+import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { E2E_DATA } from './data';
 
 export const PASSWORD = 'a long enough password';
@@ -25,6 +25,22 @@ export async function expectAccessible(page: Page): Promise<void> {
 }
 
 export const live = (page: Page) => expect(page.locator('[data-stage=live]')).toBeVisible();
+
+const NO_GPU = Boolean(process.env.CI || process.env.NO_GPU);
+
+/**
+ * For tests about something other than drawing. Without a graphics card, 3D takes the processor
+ * time that they need, so they choose "Still picture", as a visitor could.
+ */
+export const spareProcessor = async (context: BrowserContext) => {
+  if (NO_GPU) {
+    await context.addInitScript(() => localStorage.setItem('quality', 'still'));
+  }
+};
+
+/** There is something to look at, in 3D or not. */
+export const shown = (page: Page) =>
+  expect(page.locator('[data-stage=live], [data-stage=still]')).toBeVisible();
 
 /** Whether WebGPU draws with a graphics card here. Without one, the processor does the work. */
 export const hasGraphicsCard = (page: Page) =>

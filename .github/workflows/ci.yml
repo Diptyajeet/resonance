@@ -44,11 +44,29 @@ jobs:
       - run: pnpm exec turbo run test
         env:
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+
+  # No graphics card here, so 3D is slow. Three machines share the browser tests.
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audio:install
       - run: pnpm build
       - run: pnpm --filter @resonance/web exec playwright install --with-deps chromium
-      - run: pnpm test:e2e
+      - run: pnpm --filter @resonance/web exec playwright test --shard=${{ matrix.part }}/3
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: browser-tests
+          name: browser-tests-${{ matrix.part }}
           path: apps/web/test-results
