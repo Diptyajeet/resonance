@@ -1,0 +1,41 @@
+import 'server-only';
+import { randomBytes } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const value = (name: string) => process.env[name] || undefined;
+
+/** Without a database address everything runs on this computer, with files in `.data`. */
+export const isLocal = () => !value('DATABASE_URL');
+
+export const dataFolder = () =>
+  resolve(/* turbopackIgnore: true */ value('DATA_DIR') ?? join(process.cwd(), '../../.data'));
+
+export const siteUrl = () => value('SITE_URL') ?? 'http://localhost:3100';
+
+/** A local secret is made once and kept, so sign-ins survive a restart. */
+function localSecret(): string {
+  const file = join(dataFolder(), 'secret');
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    mkdirSync(dataFolder(), { recursive: true });
+    const secret = randomBytes(32).toString('hex');
+    writeFileSync(file, secret, { mode: 0o600 });
+    return secret;
+  }
+}
+
+export function required(name: string): string {
+  const found = value(name);
+  if (!found) throw new Error(`${name} is not set. See .env.example.`);
+  return found;
+}
+
+export const secret = () => (isLocal() ? localSecret() : required('AUTH_SECRET'));
+export const workerToken = () => value('WORKER_TOKEN');
+export const adminEmails = () =>
+  (value('ADMIN_EMAILS') ?? '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);

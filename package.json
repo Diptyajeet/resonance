@@ -18,7 +18,7 @@
     "contract": "node scripts/contract.mjs",
     "contract:check": "node scripts/contract.mjs --check",
     "format": "prettier --write \"**/*.{ts,tsx,mjs,css,json}\"",
-    "start": "pnpm --filter @resonance/web start",
+    "start": "node scripts/dev.mjs --built",
     "bench:audio": "node scripts/audio.mjs python -m resonance_audio.bench",
     "bench:frames": "node scripts/bench-frames.mjs",
     "bench:sync": "node scripts/bench-sync.mjs",

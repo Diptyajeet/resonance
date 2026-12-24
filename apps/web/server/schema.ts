@@ -1,0 +1,249 @@
+import type { Analysis } from '@resonance/shared';
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+
+const time = (name: string) => timestamp(name, { withTimezone: true });
+const created = () => time('created_at').notNull().defaultNow();
+const updated = () => time('updated_at').notNull().defaultNow();
+
+// Better Auth reads and writes the next five tables, and chooses their column names.
+
+export const user = pgTable('user', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  email: text('email').notNull().unique(),
+  emailVerified: boolean('email_verified').notNull().default(false),
+  image: text('image'),
+  createdAt: created(),
+  updatedAt: updated(),
+  /** Accepted takedowns. Three close the account to new work and hide its sculptures. */
+  strikes: integer('strikes').notNull().default(0),
+  suspendedAt: time('suspended_at'),
+});
+
+const owner = () =>
+  text('owner_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' });
+const userId = () =>
+  text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' });
+
+export const session = pgTable(
+  'session',
+  {
+    id: text('id').primaryKey(),
+    expiresAt: time('expires_at').notNull(),
+    token: text('token').notNull().unique(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    userId: userId(),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [index('session_user').on(t.userId)],
+);
+
+export const account = pgTable(
+  'account',
+  {
+    id: text('id').primaryKey(),
+    accountId: text('account_id').notNull(),
+    providerId: text('provider_id').notNull(),
+    userId: userId(),
+    accessToken: text('access_token'),
+    refreshToken: text('refresh_token'),
+    idToken: text('id_token'),
+    accessTokenExpiresAt: time('access_token_expires_at'),
+    refreshTokenExpiresAt: time('refresh_token_expires_at'),
+    scope: text('scope'),
+    password: text('password'),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [index('account_user').on(t.userId)],
+);
+
+export const verification = pgTable(
+  'verification',
+  {
+    id: text('id').primaryKey(),
+    identifier: text('identifier').notNull(),
+    value: text('value').notNull(),
+    expiresAt: time('expires_at').notNull(),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [index('verification_identifier').on(t.identifier)],
+);
+
+export const rateLimit = pgTable('rate_limit', {
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+});
+
+/** Our own limits, for everything that is not signing in. */
+export const throttle = pgTable('throttle', {
+  key: text('key').primaryKey(),
+  count: integer('count').notNull(),
+  resetsAt: time('resets_at').notNull(),
+});
+
+/** A sound file that someone confirmed they may use. */
+export const track = pgTable(
+  'track',
+  {
+    id: text('id').primaryKey(),
+    ownerId: owner(),
+    fileName: text('file_name').notNull(),
+    storageKey: text('storage_key').notNull().unique(),
+    bytes: integer('bytes').notNull(),
+    /** Set from the first bytes of the file, never from its name. */
+    type: text('type'),
+    rightsConfirmedAt: time('rights_confirmed_at').notNull(),
+    createdAt: created(),
+  },
+  (t) => [index('track_owner').on(t.ownerId, t.createdAt)],
+);
+
+/** An upload that has not finished. The row disappears when it does. */
+export const upload = pgTable('upload', {
+  trackId: text('track_id')
+    .primaryKey()
+    .references(() => track.id, { onDelete: 'cascade' }),
+  storageId: text('storage_id').notNull(),
+  createdAt: created(),
+});
+
+export const analysis = pgTable(
+  'analysis',
+  {
+    id: text('id').primaryKey(),
+    ownerId: owner(),
+    sha256: text('sha256').notNull(),
+    version: integer('version').notNull(),
+    data: jsonb('data').$type<Analysis>().notNull(),
+    createdAt: created(),
+  },
+  // One person's copy of one file is measured once for each version.
+  (t) => [uniqueIndex('analysis_file').on(t.ownerId, t.sha256, t.version)],
+);
+
+export const VISIBILITIES = ['private', 'unlisted', 'public'] as const;
+export const MATERIALS = ['glass', 'metal', 'stone', 'ink'] as const;
+export const FAMILIES = ['ribbon', 'bloom', 'monolith', 'swarm'] as const;
+
+export const sculpture = pgTable(
+  'sculpture',
+  {
+    id: text('id').primaryKey(),
+    ownerId: owner(),
+    trackId: text('track_id')
+      .notNull()
+      .references(() => track.id, { onDelete: 'cascade' }),
+    /** Empty until the track has been measured. */
+    analysisId: text('analysis_id').references(() => analysis.id),
+    title: text('title').notNull(),
+    family: text('family', { enum: FAMILIES }),
+    material: text('material', { enum: MATERIALS }),
+    visibility: text('visibility', { enum: VISIBILITIES }).notNull().default('private'),
+    /** Set by an accepted takedown. The owner sees why; nobody else sees the piece. */
+    removedAt: time('removed_at'),
+    /** Times someone else pressed play, at most once an hour for each visitor. */
+    plays: integer('plays').notNull().default(0),
+    createdAt: created(),
+    updatedAt: updated(),
+  },
+  (t) => [
+    index('sculpture_owner').on(t.ownerId, t.createdAt),
+    index('sculpture_public').on(t.visibility, t.createdAt),
+  ],
+);
+
+export const JOB_STATES = ['queued', 'running', 'done', 'failed', 'dead'] as const;
+
+/** One track waiting to be measured. "failed" is the file's fault, "dead" is ours. */
+export const job = pgTable(
+  'job',
+  {
+    id: text('id').primaryKey(),
+    ownerId: owner(),
+    trackId: text('track_id')
+      .notNull()
+      .references(() => track.id, { onDelete: 'cascade' }),
+    state: text('state', { enum: JOB_STATES }).notNull().default('queued'),
+    attempts: integer('attempts').notNull().default(0),
+    /** The attempt that holds the lease. Reports from any other attempt are refused. */
+    attemptId: text('attempt_id'),
+    leaseUntil: time('lease_until'),
+    /** Not before this time. Moves further away after each failure. */
+    runAt: time('run_at').notNull().defaultNow(),
+    startedAt: time('started_at'),
+    stage: text('stage'),
+    progress: real('progress').notNull().default(0),
+    facts: jsonb('facts').$type<{ tempo?: string; key?: string }>().notNull().default({}),
+    /** Worded for the owner when "failed", for an admin when "dead". */
+    error: text('error'),
+    createdAt: created(),
+  },
+  (t) => [
+    index('job_waiting').on(t.state, t.runAt),
+    index('job_owner').on(t.ownerId, t.startedAt),
+    index('job_track').on(t.trackId),
+  ],
+);
+
+export const jobAttempt = pgTable(
+  'job_attempt',
+  {
+    id: text('id').primaryKey(),
+    jobId: text('job_id')
+      .notNull()
+      .references(() => job.id, { onDelete: 'cascade' }),
+    worker: text('worker').notNull(),
+    startedAt: time('started_at').notNull().defaultNow(),
+    endedAt: time('ended_at'),
+    outcome: text('outcome', { enum: ['done', 'failed', 'retry', 'lost'] }),
+    error: text('error'),
+  },
+  (t) => [index('attempt_job').on(t.jobId)],
+);
+
+export const REPORT_REASONS = ['copyright', 'offensive', 'spam', 'other'] as const;
+
+export const report = pgTable('report', {
+  id: text('id').primaryKey(),
+  sculptureId: text('sculpture_id')
+    .notNull()
+    .references(() => sculpture.id, { onDelete: 'cascade' }),
+  reason: text('reason', { enum: REPORT_REASONS }).notNull(),
+  details: text('details').notNull(),
+  createdAt: created(),
+  closedAt: time('closed_at'),
+});
+
+export const takedown = pgTable('takedown', {
+  id: text('id').primaryKey(),
+  /** Kept when the piece is deleted, so the record of the request survives. */
+  sculptureId: text('sculpture_id').references(() => sculpture.id, { onDelete: 'set null' }),
+  link: text('link').notNull(),
+  name: text('name').notNull(),
+  email: text('email').notNull(),
+  work: text('work').notNull(),
+  createdAt: created(),
+  decision: text('decision', { enum: ['accepted', 'refused'] }),
+  decidedAt: time('decided_at'),
+});
