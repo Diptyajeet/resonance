@@ -18,9 +18,11 @@ export class Player {
   constructor(
     src: string,
     readonly duration: number,
+    /** "none" asks for nothing before it is played. */
+    preload: 'metadata' | 'none' = 'metadata',
   ) {
     this.element = new Audio();
-    this.element.preload = 'metadata';
+    this.element.preload = preload;
     // Uploaded tracks live on another origin. Without this, their sound could not be measured.
     this.element.crossOrigin = 'anonymous';
     this.element.src = src;

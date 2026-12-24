@@ -3,9 +3,7 @@
 import type { Family, Form } from '@resonance/form';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
-import { pass, renderOutput, uniform } from 'three/tsl';
+import { uniform } from 'three/tsl';
 import * as THREE from 'three/webgpu';
 import { createLive } from '@/lib/live';
 import { loadForm } from '@/lib/load-form';
@@ -21,6 +19,7 @@ import {
 } from '@/lib/materials';
 import { Motion, type Hand } from '@/lib/motion';
 import type { Player } from '@/lib/player';
+import { createPipeline, createRenderer } from '@/lib/render';
 import {
   createBackdrop,
   createEnvironment,
@@ -256,16 +255,10 @@ function Room(props: SceneProps & { shown: Shown }) {
     [light, settings],
   );
   const environment = useMemo(() => createEnvironment(renderer), [renderer]);
-  const pipeline = useMemo(() => {
-    if (!settings.post) return null;
-    const view = pass(scene, camera, { samples: settings.samples });
-    const image = view.getTextureNode();
-    const result = new THREE.RenderPipeline(renderer);
-    // Smoothing works on final screen colours, so tone mapping has to happen before it.
-    result.outputColorTransform = false;
-    result.outputNode = fxaa(renderOutput(image.add(bloom(image, 0.14, 0.5, 0.9))));
-    return result;
-  }, [renderer, scene, camera, settings]);
+  const pipeline = useMemo(
+    () => createPipeline(renderer, scene, camera, tier),
+    [renderer, scene, camera, tier],
+  );
 
   useEffect(() => {
     scene.environment = environment;
@@ -398,17 +391,13 @@ export default function Scene(props: SceneProps) {
       dpr={[1, pixelRatio]}
       camera={{ fov: 26, near: 0.1, far: 80 }}
       style={{ touchAction: 'none' }}
-      gl={async (defaults) => {
-        const renderer = new THREE.WebGPURenderer({
-          canvas: defaults.canvas as HTMLCanvasElement,
-          antialias: !post,
-          forceWebGL: props.forceWebGL ?? false,
-        });
-        await renderer.init();
-        renderer.toneMapping = THREE.AgXToneMapping;
-        renderer.toneMappingExposure = 1.15;
-        return renderer as never;
-      }}
+      gl={async ({ canvas }) =>
+        (await createRenderer(
+          canvas as HTMLCanvasElement,
+          tier,
+          props.forceWebGL ?? false,
+        )) as never
+      }
     >
       <Room {...props} shown={shown} />
     </Canvas>

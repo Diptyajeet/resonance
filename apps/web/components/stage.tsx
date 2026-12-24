@@ -10,7 +10,7 @@ import type { Piece } from './scene';
 
 const Scene = dynamic(() => import('./scene'), { ssr: false });
 
-class Guard extends Component<{ onFail: (reason: unknown) => void; children: ReactNode }> {
+export class Guard extends Component<{ onFail: (reason: unknown) => void; children: ReactNode }> {
   override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
@@ -26,8 +26,8 @@ class Guard extends Component<{ onFail: (reason: unknown) => void; children: Rea
 interface StageProps {
   pieces: Piece[];
   label: string;
-  /** Name of the picture in public/stills, if there is one. */
-  still: string | null;
+  /** Name of a picture in public/stills, or the address of a square one. */
+  still: string;
   player?: Player;
   markers?: RefObject<(HTMLElement | null)[]>;
   /** Called once there is something to look at, live or still. */
@@ -35,7 +35,7 @@ interface StageProps {
 }
 
 /** Phones start low. Everything else starts at Medium and is measured from there. */
-const firstTier = (): Tier =>
+export const firstTier = (): Tier =>
   matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700
     ? 'low'
     : 'medium';
@@ -84,6 +84,7 @@ export function Stage({ pieces, label, still, player, markers, onShown }: StageP
   useEffect(() => {
     if (settled) onShown?.();
   }, [settled, onShown]);
+  const picture = `absolute inset-0 size-full transition-opacity duration-700 motion-reduce:duration-200 ${shown ? 'opacity-0' : ''}`;
   return (
     <div
       role="img"
@@ -93,7 +94,9 @@ export function Stage({ pieces, label, still, player, markers, onShown }: StageP
       data-tier={tier}
       className="absolute inset-0"
     >
-      {still && (
+      {still.startsWith('/') ? (
+        <SquareStill src={still} className={picture} />
+      ) : (
         <picture>
           <source media="(orientation: portrait)" srcSet={`/stills/${still}-portrait.webp`} />
           {/* A plain img: the files are already sized and compressed for this one use. */}
@@ -101,14 +104,9 @@ export function Stage({ pieces, label, still, player, markers, onShown }: StageP
             src={`/stills/${still}.webp`}
             alt=""
             fetchPriority="high"
-            className={`absolute inset-0 size-full object-cover transition-opacity duration-700 motion-reduce:duration-200 ${shown ? 'opacity-0' : ''}`}
+            className={`${picture} object-cover`}
           />
         </picture>
-      )}
-      {!still && !live && quality && start && (
-        <p className="absolute inset-x-5 top-[38%] text-center text-[13px] text-quiet">
-          There is no still picture of this piece yet. The labels describe its form.
-        </p>
       )}
       {live && (
         <div
@@ -135,3 +133,22 @@ export function Stage({ pieces, label, still, player, markers, onShown }: StageP
     </div>
   );
 }
+
+/** The square picture of a piece. Its edges fade, so no frame shows in a room of another shape. */
+export const SquareStill = ({
+  src,
+  alt = '',
+  className = 'absolute inset-0',
+}: {
+  src: string;
+  alt?: string;
+  className?: string;
+}) => (
+  <div className={`${className} grid place-items-center overflow-hidden`}>
+    <img
+      src={src}
+      alt={alt}
+      className="absolute size-[100vmin] max-h-full max-w-full object-contain mask-[radial-gradient(closest-side,black_72%,transparent)]"
+    />
+  </div>
+);

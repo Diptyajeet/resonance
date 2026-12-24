@@ -97,6 +97,25 @@ function glass(live: Live): THREE.NodeMaterial[] {
   return [inner, outer];
 }
 
+/**
+ * Glass for the gallery, where several pieces stand close by. It carries light and shines like
+ * the real one, but does not bend what is behind it, which would draw the whole room again.
+ */
+export function simpleGlass(live: Live): THREE.NodeMaterial {
+  const { tint, depth, position } = surface(live);
+  const facing = dot(normalView, positionViewDirection).abs().clamp();
+  const path = depth.mul(2).div(facing.max(0.22));
+  const behind = dot(normalWorld, normalize(vec3(-0.25, 0.75, -0.6)))
+    .mul(0.5)
+    .add(0.5);
+  const material = new THREE.MeshPhysicalNodeMaterial({ color: 0x000000, roughness: 0.08 });
+  material.positionNode = position;
+  material.emissiveNode = exp(log(tint).mul(path.mul(12).add(0.8))).mul(
+    mix(float(0.05), float(0.5), behind.mul(behind)),
+  );
+  return material;
+}
+
 /** Brushed metal, coloured in the metal itself as anodising does. */
 function metal(live: Live): THREE.NodeMaterial[] {
   const { tint, heard, position } = surface(live);
