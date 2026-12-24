@@ -93,7 +93,7 @@ export function createFloor(resolution: number, taps: number) {
     const fade = smoothstep(7, 1, centre);
     return vec4(seen.mul(0.36).mul(fade).add(color(0xd9dde6).mul(pool)).add(0.0012), 1);
   })();
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = FLOOR;
   return { mesh, target: mirror.target, dispose: () => mirror.dispose() };

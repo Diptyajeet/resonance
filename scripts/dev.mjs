@@ -1,5 +1,5 @@
 // Starts the web app and the audio service together. Ctrl+C stops both.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -31,7 +31,12 @@ function stop(reason) {
   if (stopping) return;
   stopping = true;
   if (reason) console.error(reason);
-  for (const child of running) child.kill();
+  for (const child of running) {
+    // uv runs Python as its own child. Windows would leave that one behind, holding the port.
+    if (process.platform === 'win32' && child.pid && child.exitCode === null) {
+      spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+    } else child.kill();
+  }
   process.exitCode = reason ? 1 : 0;
 }
 process.on('SIGINT', () => stop());
