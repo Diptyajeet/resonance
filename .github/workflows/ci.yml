@@ -19,6 +19,13 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4
@@ -31,7 +38,12 @@ jobs:
       - run: pnpm contract:check
       - run: pnpm typecheck
       - run: pnpm exec eslint .
+      # The worker tests start the real audio service.
+      - run: pnpm audio:install
+      # Races between workers need more connections than the local database allows.
       - run: pnpm exec turbo run test
+        env:
+          TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
       - run: pnpm build
       - run: pnpm --filter @resonance/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e
