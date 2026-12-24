@@ -53,3 +53,27 @@ export function colourAlong(analysis: Analysis, length: number): Float64Array {
   }
   return out;
 }
+
+const NAMES: [number, string][] = [
+  [20, 'Rose'],
+  [50, 'Red'],
+  [85, 'Amber'],
+  [115, 'Olive'],
+  [165, 'Green'],
+  [215, 'Teal'],
+  [275, 'Blue'],
+  [325, 'Violet'],
+  [361, 'Rose'],
+];
+
+/** A plain name for a linear RGB colour. */
+export function colourWord(r: number, g: number, b: number): string {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const y = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  if (Math.hypot(a, y) < 0.035) return 'Pale';
+  const degrees = ((Math.atan2(y, a) * 180) / Math.PI + 360) % 360;
+  return NAMES.find(([limit]) => degrees < limit)![1];
+}

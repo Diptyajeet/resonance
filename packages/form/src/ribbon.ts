@@ -10,16 +10,19 @@ import {
   random,
   round,
   sample,
+  sampleVec,
   smooth,
   span,
   sub,
+  TAU,
   turn,
   unit,
   type Vec3,
 } from './maths.ts';
-import { BOUND_RADIUS, type Mesh } from './types.ts';
+import { Builder, sweep, type Ring } from './mesh.ts';
+import { bySection, force as forceOf } from './music.ts';
+import { BOUND_RADIUS, PATH_STEPS, type Mesh, type Shape } from './types.ts';
 
-const TAU = Math.PI * 2;
 /** Steps along the centre line. Every level of detail reads from the same line. */
 const STEPS = 2400;
 const DETAIL = [
@@ -40,34 +43,22 @@ interface Line {
   colour: Float64Array;
 }
 
-/** Section values as a stepped curve, softened so the ribbon flows from one to the next. */
-function bySection(analysis: Analysis, pick: (index: number) => number): Float64Array {
-  const { sections } = analysis.structure;
-  const { duration } = analysis.source;
-  const steps = Array.from({ length: STEPS }, (_, i) => {
-    const time = (i / (STEPS - 1)) * duration;
-    const found = sections.findIndex((s) => time < s.end);
-    return pick(found < 0 ? sections.length - 1 : found);
-  });
-  return smooth(steps, STEPS, 0.07);
-}
-
 function buildLine(analysis: Analysis, seed: string): Line {
   const { curves, rhythm, structure, stems, source } = analysis;
   const roll = random(seed);
   const start = roll() * TAU;
 
-  const level = bySection(analysis, (i) => structure.sections[i]!.energy);
-  const low = Math.min(...level);
-  const high = Math.max(...level);
-  const contrast = Math.max(high - low, 0.12);
-  const force = level.map((v) => (v - low) / contrast);
+  const force = forceOf(analysis, STEPS, 0.07);
 
   // Sections that sound alike lean the same way, so a returning chorus is visible.
   const groups = Math.max(...structure.sections.map((s) => s.group)) + 1;
   const leans = Array.from({ length: groups }, (_, g) => (g / groups) * TAU);
-  const leanX = bySection(analysis, (i) => Math.cos(leans[structure.sections[i]!.group]!));
-  const leanZ = bySection(analysis, (i) => Math.sin(leans[structure.sections[i]!.group]!));
+  const leanX = bySection(analysis, STEPS, 0.07, (i) =>
+    Math.cos(leans[structure.sections[i]!.group]!),
+  );
+  const leanZ = bySection(analysis, STEPS, 0.07, (i) =>
+    Math.sin(leans[structure.sections[i]!.group]!),
+  );
 
   // Tempo sets how many times the ribbon turns. Without a clear pulse it takes one slow sweep.
   const tempo = rhythm.clear ? rhythm.tempo : 60;
@@ -154,110 +145,44 @@ function buildLine(analysis: Analysis, seed: string): Line {
   };
 }
 
-function sampleVec(list: Vec3[], u: number): Vec3 {
-  const x = u * (list.length - 1);
-  const i = Math.min(list.length - 2, Math.floor(x));
-  const a = list[i]!;
-  return add(a, sub(list[i + 1]!, a), x - i);
-}
-
-function skin(line: Line, detail: (typeof DETAIL)[number]): Mesh {
-  const { along, around, ridges } = detail;
-  const count = along * around + 2;
-  const mesh: Mesh = {
-    positions: new Float32Array(count * 3),
-    normals: new Float32Array(count * 3),
-    colours: new Float32Array(count * 3),
-    time: new Float32Array(count),
-    depth: new Float32Array(count),
-    index: new Uint32Array((along - 1) * around * 6 + around * 6),
-  };
-  const colourAt = (u: number): Vec3 => {
-    const i = Math.round(u * (STEPS - 1)) * 3;
-    return [line.colour[i]!, line.colour[i + 1]!, line.colour[i + 2]!];
-  };
-
-  const put = (vertex: number, p: Vec3, u: number, depth: number) => {
-    mesh.positions.set(p.map(round), vertex * 3);
-    mesh.colours.set(colourAt(u).map(round), vertex * 3);
-    mesh.time[vertex] = round(u);
-    mesh.depth[vertex] = round(depth);
-  };
-
+function skin(line: Line, { along, around, ridges }: (typeof DETAIL)[number]): Mesh {
+  const builder = new Builder(line.colour);
+  const rings: Ring[] = [];
   for (let i = 0; i < along; i++) {
     const u = i / (along - 1);
-    const centre = sampleVec(line.points, u);
-    const across = unit(sampleVec(line.across, u));
-    const face = unit(sampleVec(line.face, u));
     const width = sample(line.width, u);
     const thick = sample(line.thickness, u);
     const ridge = ridges ? sample(line.ridge, u) : 0;
-    for (let j = 0; j < around; j++) {
-      const angle = (j / around) * TAU;
-      const c = Math.cos(angle);
-      const s = Math.sin(angle);
-      // A softened rectangle: broad faces that catch the light and round, solid edges.
-      const x = Math.sign(c) * Math.abs(c) ** 0.72;
-      const y = Math.sign(s) * Math.abs(s) ** 0.72;
-      const swell = 1 + ridge * 0.85 * (1 - 0.45 * x * x);
-      const cup = (x * x - 0.4) * width * 0.16;
-      let p = add(centre, across, x * width * (1 + ridge * 0.035));
-      p = add(p, face, y * thick * swell + cup);
-      put(i * around + j, p, u, thick * swell * Math.sqrt(Math.max(0.04, 1 - x * x * 0.9)));
-    }
+    rings.push({
+      centre: sampleVec(line.points, u),
+      across: unit(sampleVec(line.across, u)),
+      face: unit(sampleVec(line.face, u)),
+      time: u,
+      width: width * (1 + ridge * 0.035),
+      thick: (x) => thick * (1 + ridge * 0.85 * (1 - 0.45 * x * x)),
+      lift: (x) => (x * x - 0.4) * width * 0.16,
+    });
   }
-  const capA = along * around;
-  put(capA, sampleVec(line.points, 0), 0, 0);
-  put(capA + 1, sampleVec(line.points, 1), 1, 0);
-
-  let k = 0;
-  const triangle = (a: number, b: number, c: number) => {
-    mesh.index[k++] = a;
-    mesh.index[k++] = b;
-    mesh.index[k++] = c;
-  };
-  for (let i = 0; i < along - 1; i++) {
-    for (let j = 0; j < around; j++) {
-      const next = (j + 1) % around;
-      const a = i * around + j;
-      const b = i * around + next;
-      triangle(a, a + around, b);
-      triangle(b, a + around, b + around);
-    }
-  }
-  const last = (along - 1) * around;
-  for (let j = 0; j < around; j++) {
-    const next = (j + 1) % around;
-    triangle(capA, j, next);
-    triangle(capA + 1, last + next, last + j);
-  }
-  addNormals(mesh);
-  return mesh;
+  sweep(builder, rings, around);
+  return builder.finish();
 }
 
-/** Averages the face directions around each vertex, larger faces counting for more. */
-export function addNormals(mesh: Mesh): void {
-  const { positions: p, normals: n, index } = mesh;
-  n.fill(0);
-  const at = (v: number): Vec3 => [p[v * 3]!, p[v * 3 + 1]!, p[v * 3 + 2]!];
-  for (let t = 0; t < index.length; t += 3) {
-    const a = at(index[t]!);
-    const normal = cross(sub(at(index[t + 1]!), a), sub(at(index[t + 2]!), a));
-    for (let k = 0; k < 3; k++) {
-      const v = index[t + k]! * 3;
-      n[v]! += normal[0];
-      n[v + 1]! += normal[1];
-      n[v + 2]! += normal[2];
-    }
-  }
-  for (let v = 0; v < n.length; v += 3) {
-    n.set(unit([n[v]!, n[v + 1]!, n[v + 2]!]).map(round), v);
-  }
-}
-
-export function ribbon(analysis: Analysis, seed: string): { levels: Mesh[]; path: Float32Array } {
+export function ribbon(analysis: Analysis, seed: string): Shape {
   const line = buildLine(analysis, seed);
-  const path = new Float32Array(256 * 3);
-  for (let i = 0; i < 256; i++) path.set(sampleVec(line.points, i / 255).map(round), i * 3);
-  return { levels: DETAIL.map((detail) => skin(line, detail)), path };
+  const path = new Float32Array(PATH_STEPS * 3);
+  for (let i = 0; i < PATH_STEPS; i++) {
+    path.set(sampleVec(line.points, i / (PATH_STEPS - 1)).map(round), i * 3);
+  }
+  return {
+    levels: DETAIL.map((detail) => skin(line, detail)),
+    path,
+    scrub: 'path',
+    stand: 'pin',
+    words: {
+      peak: 'Widest loop',
+      beat: 'Ridges',
+      bass: 'Thickness',
+      tension: 'Twist',
+    },
+  };
 }

@@ -1,5 +1,6 @@
 export type Vec3 = [number, number, number];
 
+export const TAU = Math.PI * 2;
 export const clamp = (x: number, low = 0, high = 1): number => Math.min(high, Math.max(low, x));
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Places x between a and b on a 0 to 1 scale. */
@@ -77,4 +78,13 @@ export function smooth(values: ArrayLike<number>, length: number, width: number)
     current = next;
   }
   return current;
+}
+
+/** Reads a line of points at a position from 0 to 1. */
+export function sampleVec(list: Vec3[], u: number): Vec3 {
+  if (list.length === 1) return list[0]!;
+  const x = clamp(u) * (list.length - 1);
+  const i = Math.min(list.length - 2, Math.floor(x));
+  const a = list[i]!;
+  return add(a, sub(list[i + 1]!, a), x - i);
 }
